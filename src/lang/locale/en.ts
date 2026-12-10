@@ -230,4 +230,16 @@ export default {
   LINKED_PANEL_UNLINKED: 'Link removed; the dropdown was cleared.',
   LINKED_PANEL_UNKNOWN_SHEET: '(missing sheet)',
   LINKED_PANEL_MULTI: 'multi',
+
+  // Cross-file reference check
+  REF_CHECK_COMMAND: 'Cross-reference: check values are used in another file',
+  REF_CHECK_TITLE: 'Check cross-file usage',
+  REF_CHECK_DESC: 'Pick the values that must be used, then where they should appear. Values that never appear are reported.',
+  REF_CHECK_DECLARED: 'Values that must be used',
+  REF_CHECK_REFERENCED: 'Where they should appear',
+  REF_CHECK_RUN: 'Check',
+  REF_CHECK_PICK_BOTH: 'Pick a source on both sides first.',
+  REF_CHECK_SUMMARY: '{referenced} of {distinct} values are used; {unreferenced} never appear.',
+  REF_CHECK_ALL_USED: 'Every value is referenced at least once.',
+  REF_CHECK_DUPLICATES: '{count} duplicate declaration(s) found.',
 }

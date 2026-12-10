@@ -7,6 +7,7 @@ import {
   sheetNames,
 } from '../src/features/cross-ref/external-source'
 import { refreshBindings, removeBinding, upsertBinding } from '../src/features/cross-ref/bindings'
+import { findUnreferenced } from '../src/features/cross-ref/reference-check'
 import { TFile } from 'obsidian'
 import type { CrossFileBinding } from '../src/features/cross-ref/bindings'
 
@@ -284,5 +285,31 @@ describe('removeBinding', () => {
 
     expect(result).toHaveLength(1)
     expect(result[0].range.startRow).toBe(9)
+  })
+})
+
+describe('findUnreferenced', () => {
+  it('reports declared values that never appear in the referencing list', () => {
+    const result = findUnreferenced(['Sword', 'Shield', 'Rope'], ['sword', 'SHIELD', 'shield'])
+
+    expect(result.totalDeclared).toBe(3)
+    expect(result.distinct).toBe(3)
+    expect(result.referenced).toBe(2)
+    expect(result.unreferenced).toEqual(['Rope'])
+  })
+
+  it('de-duplicates case-insensitively and reports repeats', () => {
+    const result = findUnreferenced(['Sword', 'sword', 'Rope'], [])
+
+    expect(result.distinct).toBe(2)
+    expect(result.duplicates).toEqual(['sword'])
+    expect(result.unreferenced).toEqual(['Sword', 'Rope'])
+  })
+
+  it('ignores blank entries', () => {
+    const result = findUnreferenced(['Sword', '  ', ''], ['sword'])
+
+    expect(result.totalDeclared).toBe(1)
+    expect(result.unreferenced).toEqual([])
   })
 })

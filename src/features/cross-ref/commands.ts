@@ -8,6 +8,7 @@ import type { ColumnOption } from './external-source'
 import { listCandidateColumns, readWorkbook } from './external-source'
 import { ColumnPicker, SheetFilePicker } from './pickers'
 import { LinkedDropdownsModal } from './manage-modal'
+import { ReferenceCheckModal } from './reference-check-modal'
 import { getPathForUniverApi } from './univer-registry'
 
 /** True when the facade still points at a live workbook. */
@@ -155,4 +156,9 @@ export function openLinkedDropdownsPanel(app: App, api: FUniver, store: BindingS
   }
 
   new LinkedDropdownsModal(app, api, store, targetPath).open()
+}
+
+/** Open the cross-file reference checker (declared values vs. referenced values). */
+export function openReferenceCheck(app: App, isSheetFile: (file: TFile) => boolean): void {
+  new ReferenceCheckModal(app, isSheetFile).open()
 }

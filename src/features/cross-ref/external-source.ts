@@ -128,6 +128,15 @@ function cellText(cell: ICellData | undefined): string | null {
  * The first row is assumed to be a header and is excluded from the values,
  * matching how the XREF marker behaves.
  */
+export function describeOption(option: ColumnOption, sheetNamesLabel: string): string {
+  if (option.kind === 'sheetNames') {
+    return `${sheetNamesLabel} — ${option.values.length}`
+  }
+
+  const header = option.header ? ` (${option.header})` : ''
+  return `${option.sheetName} · ${option.columnLetter}${header} — ${option.values.length}`
+}
+
 export function listCandidateColumns(file: TFile, workbook: IWorkbookData): ColumnOption[] {
   const options: ColumnOption[] = []
   const names = sheetNames(workbook)
