@@ -111,7 +111,9 @@ function applyExternalList(
       throw new Error(t('CROSS_REF_ERR_NO_SELECTION'))
     }
 
-    const label = formatSource(option.file.path, option.sheetName, option.column)
+    const label = option.kind === 'sheetNames'
+      ? `${option.file.basename} · sheet names`
+      : formatSource(option.file.path, option.sheetName, option.column)
     const rule = buildValidationRule(api, option.values, label, multiple)
     const range = activeRange.getRange()
 
@@ -127,6 +129,7 @@ function applyExternalList(
       sourceSheet: option.sheetName,
       sourceColumn: option.column,
       multiple,
+      sourceKind: option.kind,
     }
 
     store.setBindings(upsertBinding(store.getBindings(), binding))

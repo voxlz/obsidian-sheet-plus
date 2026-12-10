@@ -207,6 +207,7 @@ export default {
   CROSS_FILE_NO_TARGET: 'This spreadsheet is not backed by a vault file.',
   CROSS_FILE_UNREADABLE: 'Could not read a spreadsheet out of {file}.',
   CROSS_FILE_NO_COLUMNS: 'No usable column found in {file}.',
+  CROSS_FILE_SHEET_NAMES: 'Sheet names',
   CROSS_FILE_RESULT: 'Dropdown with {count} values applied from {source}.',
   CROSS_FILE_MULTI_COMMAND: 'Cross-reference: multi-select dropdown from another file',
   CROSS_FILE_MULTI_RESULT: 'Multi-select dropdown with {count} values applied from {source}.',

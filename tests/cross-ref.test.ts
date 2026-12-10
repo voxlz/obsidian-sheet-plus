@@ -4,6 +4,7 @@ import {
   columnValues,
   findSheetByName,
   listCandidateColumns,
+  sheetNames,
 } from '../src/features/cross-ref/external-source'
 import { refreshBindings, removeBinding, upsertBinding } from '../src/features/cross-ref/bindings'
 import { TFile } from 'obsidian'
@@ -70,12 +71,28 @@ describe('columnValues', () => {
 })
 
 describe('listCandidateColumns', () => {
-  it('returns one entry per usable column with labels', () => {
+  it('offers sheet names first, then one entry per usable column', () => {
     const options = listCandidateColumns(file, workbook)
 
-    expect(options.map(option => option.columnLetter)).toEqual(['A', 'B'])
-    expect(options[0]).toMatchObject({ sheetName: 'Items', column: 0, header: 'ItemID' })
-    expect(options[0].values).toEqual(['Sword', 'Shield', 'Rope'])
+    expect(options[0]).toMatchObject({ kind: 'sheetNames', values: ['Items', 'Empty'] })
+    expect(options.slice(1).map(option => option.columnLetter)).toEqual(['A', 'B'])
+    expect(options[1]).toMatchObject({ sheetName: 'Items', column: 0, header: 'ItemID' })
+    expect(options[1].values).toEqual(['Sword', 'Shield', 'Rope'])
+  })
+})
+
+describe('sheetNames', () => {
+  it('lists visible sheet names in order and skips hidden ones', () => {
+    const book = {
+      sheetOrder: ['a', 'b', 'c'],
+      sheets: {
+        a: { id: 'a', name: 'Alpha', cellData: {} },
+        b: { id: 'b', name: 'Hidden', cellData: {}, hidden: 1 },
+        c: { id: 'c', name: 'Gamma', cellData: {} },
+      },
+    } as never
+
+    expect(sheetNames(book)).toEqual(['Alpha', 'Gamma'])
   })
 })
 

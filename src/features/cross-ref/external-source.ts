@@ -4,6 +4,8 @@ import { toStoreState } from '../../services/utils'
 
 export interface ColumnOption {
   file: TFile
+  /** `column` reads a data column; `sheetNames` lists the file's sheet names. */
+  kind: 'column' | 'sheetNames'
   sheetName: string
   column: number
   columnLetter: string
@@ -33,6 +35,24 @@ export async function readWorkbook(app: App, file: TFile): Promise<IWorkbookData
   }
 
   return workbook
+}
+
+/** Visible sheet names of a workbook, in sheet order. */
+export function sheetNames(workbook: IWorkbookData): string[] {
+  const names: string[] = []
+
+  for (const sheetId of workbook.sheetOrder ?? Object.keys(workbook.sheets)) {
+    const sheet = workbook.sheets[sheetId]
+
+    const hidden = sheet?.hidden as unknown
+    const isHidden = hidden === 1 || hidden === 'hidden' || hidden === 'veryHidden'
+
+    if (sheet?.name && !isHidden) {
+      names.push(sheet.name)
+    }
+  }
+
+  return names
 }
 
 export function findSheetByName(workbook: IWorkbookData, name: string): Partial<IWorksheetData> | null {
@@ -110,6 +130,19 @@ function cellText(cell: ICellData | undefined): string | null {
  */
 export function listCandidateColumns(file: TFile, workbook: IWorkbookData): ColumnOption[] {
   const options: ColumnOption[] = []
+  const names = sheetNames(workbook)
+
+  if (names.length > 0) {
+    options.push({
+      file,
+      kind: 'sheetNames',
+      sheetName: '',
+      column: -1,
+      columnLetter: '',
+      header: '',
+      values: names,
+    })
+  }
 
   for (const sheetId of workbook.sheetOrder ?? Object.keys(workbook.sheets)) {
     const sheet = workbook.sheets[sheetId]
@@ -136,6 +169,7 @@ export function listCandidateColumns(file: TFile, workbook: IWorkbookData): Colu
 
       options.push({
         file,
+        kind: 'column',
         sheetName: sheet.name ?? sheetId,
         column,
         columnLetter: columnLetter(column),

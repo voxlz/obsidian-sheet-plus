@@ -4,7 +4,7 @@ import type { FUniver } from '@univerjs/core/facade'
 import type { App } from 'obsidian'
 import { TFile } from 'obsidian'
 import { t } from '../../lang/helpers'
-import { columnLetter, columnValues, findSheetByName, readWorkbook } from './external-source'
+import { columnLetter, columnValues, findSheetByName, readWorkbook, sheetNames } from './external-source'
 import { linkedSourceOf, markLinkedRule } from './linked-label'
 
 /**
@@ -28,6 +28,8 @@ export interface CrossFileBinding {
   sourceSheet: string
   /** 0-based column index in the source sheet. */
   sourceColumn: number
+  /** `column` (default) or the source file's sheet names. */
+  sourceKind?: 'column' | 'sheetNames'
   /** Multi-select dropdown instead of single value. */
   multiple?: boolean
 }
@@ -69,6 +71,11 @@ export function formatSource(sourcePath: string, sourceSheet: string, sourceColu
 }
 
 export function describeSource(binding: CrossFileBinding): string {
+  if (binding.sourceKind === 'sheetNames') {
+    const fileName = binding.sourcePath.split('/').pop() ?? binding.sourcePath
+    return `${fileName} · sheet names`
+  }
+
   return formatSource(binding.sourcePath, binding.sourceSheet, binding.sourceColumn)
 }
 
@@ -88,6 +95,11 @@ async function readBindingValues(
 
   if (!workbook) {
     return null
+  }
+
+  if (binding.sourceKind === 'sheetNames') {
+    const names = sheetNames(workbook)
+    return names.length > 0 ? names : null
   }
 
   const sheet = findSheetByName(workbook, binding.sourceSheet)
