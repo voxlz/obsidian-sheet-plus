@@ -8,6 +8,7 @@ import {
 } from '../src/features/cross-ref/external-source'
 import { refreshBindings, removeBinding, upsertBinding } from '../src/features/cross-ref/bindings'
 import { findUnreferenced } from '../src/features/cross-ref/reference-check'
+import { sameCheck, specLabel } from '../src/features/cross-ref/usage-check'
 import { TFile } from 'obsidian'
 import type { CrossFileBinding } from '../src/features/cross-ref/bindings'
 
@@ -311,5 +312,27 @@ describe('findUnreferenced', () => {
 
     expect(result.totalDeclared).toBe(1)
     expect(result.unreferenced).toEqual([])
+  })
+})
+
+describe('usage checks', () => {
+  const declared = { filePath: 'A/Items.sheet', kind: 'column' as const, sheetName: 'Items', column: 0 }
+  const referenced = { filePath: 'A/Entities.sheet', kind: 'column' as const, sheetName: 'Sheet1', column: 1 }
+
+  it('treats the same pair as equal and different pairs as distinct', () => {
+    const a = { id: '1', declared, referenced }
+    const b = { id: '2', declared: { ...declared }, referenced: { ...referenced } }
+    const c = { id: '3', declared: { ...declared, column: 5 }, referenced }
+
+    expect(sameCheck(a, b)).toBe(true)
+    expect(sameCheck(a, c)).toBe(false)
+  })
+
+  it('labels a column source readably', () => {
+    expect(specLabel(declared)).toBe('Items.sheet · Items!A')
+  })
+
+  it('labels a sheet-name source readably', () => {
+    expect(specLabel({ ...declared, kind: 'sheetNames' })).toBe('Items.sheet · sheet names')
   })
 })

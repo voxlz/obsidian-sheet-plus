@@ -44,6 +44,8 @@ import { hasActiveWorkbook, openExternalListPicker, openLinkedDropdownsPanel, op
 import type { BindingStore } from './features/cross-ref/bindings'
 import { refreshBindings } from './features/cross-ref/bindings'
 import { getUniverApiForPath } from './features/cross-ref/univer-registry'
+import type { UsageCheck, UsageCheckResult } from './features/cross-ref/usage-check'
+import { evaluateUsageCheck, fileSignature } from './features/cross-ref/usage-check'
 import {
   initializeMarkdownPostProcessor,
   markdownPostProcessor,
@@ -73,6 +75,18 @@ export default class ExcelProPlugin extends Plugin {
 
   /** Debounce re-reads so a burst of saves only refreshes once per target. */
   private readonly refreshTimers = new Map<string, number>()
+
+  private readonly usageCheckStore = {
+    getChecks: (): UsageCheck[] => this.settings.usageChecks ?? [],
+    setChecks: (checks: UsageCheck[]): void => {
+      this.settings.usageChecks = checks
+      void this.saveSettings()
+    },
+  }
+
+  private usageStatusEl: HTMLElement | undefined
+  private readonly usageSignatures = new Map<string, string>()
+  private readonly usageResults = new Map<string, UsageCheckResult>()
 
   async onload() {
     setupErrorLog(this.app, this.manifest.dir)
@@ -113,6 +127,7 @@ export default class ExcelProPlugin extends Plugin {
     this.registerEventListeners()
 
     this.registerCommands()
+    this.setupUsagePolling()
 
     void this.loadFonts().then(() => {
       // 字体是异步加载的，晚于 addSettingTab 触发的设置定义缓存；
@@ -198,6 +213,81 @@ export default class ExcelProPlugin extends Plugin {
         this.scheduleBindingRefresh(file.path)
       }),
     )
+  }
+
+  /**
+   * Poll watched "used elsewhere?" pairs while a sheet is open. Files are only
+   * re-read when their mtime/size change, so the interval stays cheap.
+   */
+  private setupUsagePolling(): void {
+    this.usageStatusEl = this.addStatusBarItem()
+    this.usageStatusEl.addClass('mod-clickable')
+    this.usageStatusEl.setText('')
+    this.usageStatusEl.hide()
+    this.usageStatusEl.onclick = () => {
+      openReferenceCheck(this.app, file => this.isExcelFile(file), this.usageCheckStore)
+    }
+
+    this.registerInterval(window.setInterval(() => {
+      void this.pollUsageChecks()
+    }, 5000))
+  }
+
+  private async pollUsageChecks(): Promise<void> {
+    const statusEl = this.usageStatusEl
+    const checks = this.settings.usageChecks ?? []
+
+    if (!statusEl) {
+      return
+    }
+
+    const activePath = this.app.workspace.getActiveFile()?.path
+    const relevant = checks.filter(check =>
+      !activePath || check.declared.filePath === activePath || check.referenced.filePath === activePath,
+    )
+
+    if (relevant.length === 0) {
+      statusEl.hide()
+      return
+    }
+
+    let unused = 0
+    let missing = 0
+
+    for (const check of relevant) {
+      const signature = fileSignature(this.app, check)
+
+      if (this.usageSignatures.get(check.id) !== signature) {
+        try {
+          this.usageResults.set(check.id, await evaluateUsageCheck(this.app, check))
+          this.usageSignatures.set(check.id, signature)
+        }
+        catch (error) {
+          log('[ExcelProPlugin]', 'usage check failed', error)
+          missing++
+          continue
+        }
+      }
+
+      const result = this.usageResults.get(check.id)
+
+      if (!result || result.missing) {
+        missing++
+      }
+      else if (result.result) {
+        unused += result.result.unreferenced.length
+      }
+    }
+
+    const parts = [t('USAGE_STATUS_UNUSED').replace('{count}', String(unused))]
+
+    if (missing > 0) {
+      parts.push(t('USAGE_STATUS_MISSING').replace('{count}', String(missing)))
+    }
+
+    statusEl.setText(parts.join(' · '))
+    statusEl.toggleClass('mod-warning', unused > 0)
+    statusEl.show()
   }
 
   /**
@@ -442,7 +532,7 @@ export default class ExcelProPlugin extends Plugin {
       icon: 'search',
       name: t('REF_CHECK_COMMAND'),
       callback: () => {
-        openReferenceCheck(this.app, file => this.isExcelFile(file))
+        openReferenceCheck(this.app, file => this.isExcelFile(file), this.usageCheckStore)
       },
     })
 

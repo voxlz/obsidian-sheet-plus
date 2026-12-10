@@ -1,4 +1,5 @@
 import type { CrossFileBinding } from '../features/cross-ref/bindings'
+import type { UsageCheck } from '../features/cross-ref/usage-check'
 
 export interface ExcelProSettings {
   showSheetButton: string
@@ -23,6 +24,8 @@ export interface ExcelProSettings {
   defaultFontFamily: string
   /** Cross-file dropdown bindings, refreshed automatically when sources change. */
   crossFileBindings: CrossFileBinding[]
+  /** Watched "is it used elsewhere?" pairs, polled while a sheet is open. */
+  usageChecks: UsageCheck[]
 }
 
 export const DEFAULT_SETTINGS: ExcelProSettings = {
@@ -47,4 +50,5 @@ export const DEFAULT_SETTINGS: ExcelProSettings = {
   rtlDirection: 'ltr',
   defaultFontFamily: '',
   crossFileBindings: [],
+  usageChecks: [],
 }

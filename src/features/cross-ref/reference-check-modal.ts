@@ -5,20 +5,17 @@ import type { ColumnOption } from './external-source'
 import { describeOption, listCandidateColumns, readWorkbook } from './external-source'
 import type { ReferenceCheckResult } from './reference-check'
 import { findUnreferenced } from './reference-check'
+import type { SourceSpec, UsageCheckStore } from './usage-check'
+import { sameCheck, specLabel, toUsageCheck } from './usage-check'
 
 /**
  * One panel, two sources: what is declared, and where it should be referenced.
  * Reports declared values that never appear on the referencing side.
  */
-interface SourceSpec {
-  filePath: string
-  kind: ColumnOption['kind']
-  sheetName: string
-  column: number
-}
-
 export class ReferenceCheckModal extends Modal {
   private readonly isSheetFile: (file: TFile) => boolean
+  private readonly store: UsageCheckStore
+  private currentPair: { declared: ColumnOption, referenced: ColumnOption } | null = null
   private selection: { declared: SourceSpec, referenced: SourceSpec } | null = null
   private refreshTimer: number | null = null
   private vaultRef: EventRef | null = null
@@ -31,10 +28,12 @@ export class ReferenceCheckModal extends Modal {
   private referencedFileEl!: HTMLSelectElement
   private referencedSourceEl!: HTMLSelectElement
   private resultEl!: HTMLElement
+  private watchedEl!: HTMLElement
 
-  constructor(app: App, isSheetFile: (file: TFile) => boolean) {
+  constructor(app: App, isSheetFile: (file: TFile) => boolean, store: UsageCheckStore) {
     super(app)
     this.isSheetFile = isSheetFile
+    this.store = store
   }
 
   onOpen(): void {
@@ -112,6 +111,8 @@ export class ReferenceCheckModal extends Modal {
       .addEventListener('click', () => this.run())
 
     this.resultEl = contentEl.createDiv({ attr: { style: 'margin-top:12px;' } })
+    this.watchedEl = contentEl.createDiv({ attr: { style: 'margin-top:12px;' } })
+    this.renderWatchedChecks()
     this.watchVault()
 
     await Promise.all([
@@ -195,6 +196,7 @@ export class ReferenceCheckModal extends Modal {
       return
     }
 
+    this.currentPair = { declared, referenced }
     this.selection = {
       declared: toSpec(declared),
       referenced: toSpec(referenced),
@@ -258,6 +260,54 @@ export class ReferenceCheckModal extends Modal {
       resultEl.createEl('p', {
         cls: 'setting-item-description',
         text: t('REF_CHECK_DUPLICATES').replace('{count}', String(result.duplicates.length)),
+      })
+    }
+
+    if (this.currentPair) {
+      const pair = this.currentPair
+      const actions = resultEl.createDiv({ attr: { style: 'display:flex; gap:8px; margin-top:8px;' } })
+      actions.createEl('button', { text: t('REF_CHECK_WATCH'), cls: 'mod-cta' })
+        .addEventListener('click', () => this.watchCurrentPair(pair))
+    }
+  }
+
+  private watchCurrentPair(pair: { declared: ColumnOption, referenced: ColumnOption }): void {
+    const check = toUsageCheck(pair.declared, pair.referenced)
+    const existing = this.store.getChecks()
+
+    if (existing.some(item => sameCheck(item, check))) {
+      new Notice(t('REF_CHECK_ALREADY_WATCHED'))
+      return
+    }
+
+    this.store.setChecks([...existing, check])
+    new Notice(t('REF_CHECK_WATCHED'))
+    this.renderWatchedChecks()
+  }
+
+  private renderWatchedChecks(): void {
+    const host = this.watchedEl
+    host.empty()
+
+    const checks = this.store.getChecks()
+
+    if (checks.length === 0) {
+      return
+    }
+
+    host.createEl('h4', { text: t('REF_CHECK_WATCHED_TITLE') })
+
+    for (const check of checks) {
+      const row = host.createDiv({
+        attr: { style: 'display:flex; justify-content:space-between; align-items:center; gap:8px; padding:4px 0;' },
+      })
+      row.createDiv({
+        cls: 'setting-item-description',
+        text: `${specLabel(check.declared)} → ${specLabel(check.referenced)}`,
+      })
+      row.createEl('button', { text: t('REF_CHECK_UNWATCH') }).addEventListener('click', () => {
+        this.store.setChecks(this.store.getChecks().filter(item => item.id !== check.id))
+        this.renderWatchedChecks()
       })
     }
   }
