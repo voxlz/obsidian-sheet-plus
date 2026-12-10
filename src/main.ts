@@ -37,7 +37,7 @@ import {
 } from './utils/file'
 import type { PaneTarget } from './common/modifierkey-helper'
 import { t } from './lang/helpers'
-import { setupErrorLog } from './utils/error-log'
+import { logInfo, setupErrorLog } from './utils/error-log'
 import { ExcelProSettingTab } from './settingTab'
 import { getActiveUniverApi } from './features/cross-ref/univer-registry'
 import { checkSelectionUsage, hasActiveWorkbook, openExternalListPicker, openLinkedDropdownsPanel } from './features/cross-ref/commands'
@@ -264,8 +264,9 @@ export default class ExcelProPlugin extends Plugin {
       return
     }
 
-    let unused = 0
+    let unopened = 0
     let missing = 0
+    const painted = new Set<string>()
 
     for (const check of relevant) {
       const signature = fileSignature(this.app, check, this.settings.crossFileBindings ?? [])
@@ -288,11 +289,21 @@ export default class ExcelProPlugin extends Plugin {
         missing++
       }
       else if (result.result) {
-        unused += result.result.unreferenced.length
-        this.syncReferenceRule(result)
+        const marked = this.syncReferenceRule(result)
+
+        if (marked) {
+          for (const key of marked) {
+            painted.add(key)
+          }
+        }
+        else {
+          // Sheet not open: count the report, since nothing could be painted.
+          unopened += result.result.unreferenced.length
+        }
       }
     }
 
+    const unused = painted.size + unopened
     const parts = [t('USAGE_STATUS_UNUSED').replace('{count}', String(unused))]
 
     if (missing > 0) {
@@ -304,34 +315,48 @@ export default class ExcelProPlugin extends Plugin {
     statusEl.show()
   }
 
-  /** Push a linked check's allow-list into the sheet's validation rule. */
-  private syncReferenceRule(result: UsageCheckResult): void {
+  /**
+   * Push a linked check's allow-list into the sheet's validation rule.
+   * Returns the keys of the cells actually marked, or null when the sheet is
+   * not open and nothing could be painted.
+   */
+  private syncReferenceRule(result: UsageCheckResult): string[] | null {
     const { check } = result
     const report = result.result as {
       referencedValues?: string[]
       referencedCounts?: Record<string, number>
+      unreferenced?: string[]
     } | null
 
     if (check.mode !== 'linked' || !check.range || !report?.referencedValues) {
-      return
+      return null
     }
 
     const api = getUniverApiForPath(check.declared.filePath)
 
     if (!api) {
-      return
+      return null
     }
 
     const sheet = api.getActiveWorkbook()?.getSheetByName(check.declared.sheetName)
 
     if (!sheet) {
-      return
+      return null
     }
 
     // Marks follow the data, so repaint on every pass; the rule itself is only
     // rebuilt when the allow-list actually moved.
     this.applyReferenceCounts(api, sheet, check.range, report.referencedCounts)
-    paintReferenceMarks(api, sheet.getSheetId(), check.range, report.referencedValues)
+    const marked = paintReferenceMarks(api, sheet.getSheetId(), check.range, report.referencedValues)
+
+    const expected = report.unreferenced?.length ?? 0
+
+    if (marked && marked.length !== expected) {
+      logInfo(
+        'reference-rule',
+        `paint sheet=${check.declared.sheetName} cells=${marked.length} values=${expected} unreferenced=${JSON.stringify(report.unreferenced)}`,
+      )
+    }
 
     const key = JSON.stringify(report.referencedValues)
 
@@ -340,6 +365,8 @@ export default class ExcelProPlugin extends Plugin {
         this.appliedAllowLists.set(check.id, key)
       }
     }
+
+    return marked
   }
 
   /** Hand the per-value counts to the cell widget, defaulting declared cells to 0. */

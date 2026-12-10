@@ -73,6 +73,12 @@ const MARK_COLOR = '#ffd7d7'
 const previousBackgrounds = new Map<string, string>()
 /** Cells currently carrying the mark, so we only issue commands on change. */
 const markedCells = new Set<string>()
+/** Last painted set per sheet, so the log only reports real changes. */
+const lastPaintSignature = new Map<string, string>()
+
+function sameColor(a: string | undefined | null, b: string): boolean {
+  return (a ?? '').trim().toLowerCase() === b.toLowerCase()
+}
 
 function cellText(value: unknown): string | null {
   if (typeof value === 'string') {
@@ -104,19 +110,19 @@ export function paintReferenceMarks(
   sheetId: string,
   range: IRange,
   allowedValues: string[],
-): number {
+): string[] | null {
   const workbook = api.getActiveWorkbook()
   const sheet = workbook?.getSheetBySheetId(sheetId)
 
   if (!workbook || !sheet) {
-    return 0
+    return null
   }
 
   const allowed = new Set(allowedValues.map(value => value.trim()))
   const numRows = range.endRow - range.startRow + 1
   const numColumns = range.endColumn - range.startColumn + 1
   const values = sheet.getRange(range.startRow, range.startColumn, numRows, numColumns).getValues(true)
-  let marked = 0
+  const marked: string[] = []
 
   for (let rowOffset = 0; rowOffset < numRows; rowOffset++) {
     for (let columnOffset = 0; columnOffset < numColumns; columnOffset++) {
@@ -128,26 +134,38 @@ export function paintReferenceMarks(
       const shouldMark = !!text && !allowed.has(text)
 
       if (shouldMark) {
-        marked++
+        marked.push(key)
 
-        if (!markedCells.has(key)) {
-          const original = cell.getBackground()
-          if (original) {
-            previousBackgrounds.set(key, original)
+        // Trust the sheet, not our bookkeeping: an edit can drop the style we
+        // painted, and the cell then has to be marked again.
+        if (!sameColor(cell.getBackground(), MARK_COLOR)) {
+          if (!previousBackgrounds.has(key)) {
+            const original = cell.getBackground()
+            if (original && !sameColor(original, MARK_COLOR)) {
+              previousBackgrounds.set(key, original)
+            }
           }
+
           cell.setBackgroundColor(MARK_COLOR)
-          markedCells.add(key)
         }
 
+        markedCells.add(key)
         continue
       }
 
-      if (markedCells.has(key)) {
+      if (markedCells.has(key) || sameColor(cell.getBackground(), MARK_COLOR)) {
         cell.setBackgroundColor(previousBackgrounds.get(key) ?? '')
         previousBackgrounds.delete(key)
         markedCells.delete(key)
       }
     }
+  }
+
+  const signature = marked.join(',')
+
+  if (lastPaintSignature.get(sheetId) !== signature) {
+    lastPaintSignature.set(sheetId, signature)
+    logInfo('reference-rule', `paint sheet=${sheetId} marked=${marked.length} allowed=${allowed.size}`)
   }
 
   return marked
