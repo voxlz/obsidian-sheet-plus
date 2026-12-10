@@ -103,7 +103,10 @@ function generate(isDev?: boolean) {
   const cwd = process.cwd()
 
   // 去掉末尾两级目录
-  const parentDir = dirname(dirname(cwd))
+  // 仅当父目录确实是包含 packages/ 的 monorepo 布局时才回写产物；
+  // 独立克隆下 cwd 上两级可能是文件系统里的其他目录，不应往那里写。
+  const monorepoRoot = dirname(dirname(cwd))
+  const parentDir = existsSync(join(monorepoRoot, 'packages')) ? monorepoRoot : null
   return {
     name: 'obsidian',
     async writeBundle() {
@@ -124,9 +127,11 @@ function generate(isDev?: boolean) {
       // 抛出会中断 writeBundle，后面的样式重命名就不会再执行。
       // 两句分别兜底，避免一句失败把另一句（写回本仓库根目录的那份）也带着跳过。
       try {
-        await copyFile(resolve(buildDir, MANIFEST_JSON), join(parentDir, MANIFEST_JSON))
-        // eslint-disable-next-line no-console
-        console.log(`Copied ${MANIFEST_JSON} to parent directory`)
+        if (parentDir) {
+          await copyFile(resolve(buildDir, MANIFEST_JSON), join(parentDir, MANIFEST_JSON))
+          // eslint-disable-next-line no-console
+          console.log(`Copied ${MANIFEST_JSON} to parent directory`)
+        }
       }
       catch (error) {
         console.error(`Error copying ${MANIFEST_JSON} to parent directory:`, error)
@@ -159,17 +164,21 @@ function generate(isDev?: boolean) {
       const stylesCssPath = resolve(buildDir, STYLES_CSS)
       const mainJsPath = resolve(buildDir, MAIN_JS)
       try {
-        await copyFile(stylesCssPath, join(parentDir, STYLES_CSS))
-        // eslint-disable-next-line no-console
-        console.log(`Copied ${STYLES_CSS} to parent directory`)
+        if (parentDir) {
+          await copyFile(stylesCssPath, join(parentDir, STYLES_CSS))
+          // eslint-disable-next-line no-console
+          console.log(`Copied ${STYLES_CSS} to parent directory`)
+        }
       }
       catch (error) {
         console.error(`Error copying ${STYLES_CSS}:`, error)
       }
       try {
-        await copyFile(mainJsPath, join(parentDir, MAIN_JS))
-        // eslint-disable-next-line no-console
-        console.log(`Copied ${MAIN_JS} to parent directory`)
+        if (parentDir) {
+          await copyFile(mainJsPath, join(parentDir, MAIN_JS))
+          // eslint-disable-next-line no-console
+          console.log(`Copied ${MAIN_JS} to parent directory`)
+        }
       }
       catch (error) {
         console.error(`Error copying ${MAIN_JS}:`, error)

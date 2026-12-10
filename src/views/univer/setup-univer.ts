@@ -88,6 +88,7 @@ import { UniverLocalImagePlugin } from '@ljcoder/local-image'
 import { enUS, faIR, frFR, getLanguage, jaJP, ruRU, viVN, zhCN, zhTW } from '../../lang/locale'
 import { type FontInfo, buildFontConfigs } from '../../services/fontManager'
 import { LJAuthzService } from './mockUserService'
+import { registerXrefFunction } from '../../features/cross-ref/xref-function'
 import { mockUser } from './customMentionDataService'
 
 export function createUniver(
@@ -122,6 +123,9 @@ export function createUniver(
   const injector = univer.__getInjector()
   const userManagerService = injector.get(UserManagerService)
   userManagerService.setCurrentUser(mockUser)
+
+  // 跨表引用标记函数：=XREF(Items!C) 需要是合法公式，才能参与公式自动补全
+  registerXrefFunction(injector)
 
   log('[createUniver]', 'mobileRenderMode', mobileRenderMode)
   const mobileRender = mobileRenderMode === 'mobile'

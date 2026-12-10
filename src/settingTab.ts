@@ -1,6 +1,6 @@
 import type { App, SettingDefinitionItem } from 'obsidian'
 import { Notice, PluginSettingTab } from 'obsidian'
-import { getLicenseDevices, removeLicenseDevice, update, type LicenseDeviceInfo } from '@ljcoder/authorization'
+import { getLicenseDevices, removeLicenseDevice, update, type LicenseDeviceInfo } from './local-dev/authorization-compat'
 import { ConfigService } from '@univerjs/core'
 import { FontService, UI_PLUGIN_CONFIG_KEY } from '@univerjs/ui'
 import { t } from './lang/helpers'

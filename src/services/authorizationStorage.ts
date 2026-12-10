@@ -1,6 +1,6 @@
 import type { App } from 'obsidian'
-import type { AuthorizationStorage } from '@ljcoder/authorization'
-import { configureAuthorizationStorage } from '@ljcoder/authorization'
+import type { AuthorizationStorage } from '../local-dev/authorization-compat'
+import { configureAuthorizationStorage } from '../local-dev/authorization-compat'
 
 /** 应用级存储的键前缀，避免与其他插件的键冲突 */
 const STORAGE_KEY_PREFIX = 'smart-sheet.authorization.'

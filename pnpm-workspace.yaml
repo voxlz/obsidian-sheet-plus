@@ -1,16 +1,6 @@
-# 本地开发时直接引用父仓库的 packages 源码（@ljcoder/import-export 等），
-# 避免修改 packages 后还需要发布新版本才能验证。
+# 独立克隆：@ljcoder/* 依赖改用 npm 上已发布的版本，不再引用父 monorepo 的源码。
 packages:
-  - "../../packages/authorization"
-  - "../../packages/smart-sheet"
-  - "../../packages/univer-authorization"
-  - "../../packages/univer-charts"
-  - "../../packages/univer-embed-link-ui"
-  - "../../packages/univer-import-export"
-  - "../../packages/univer-local-image"
-  - "../../packages/univer-save-plugin"
-  - "../../packages/univer-sheets-outgoing-link"
-  - "../../packages/univer-sheets-outgoing-link-ui"
+  - '.'
 
 patchedDependencies:
   immediate@3.0.6: patches/immediate@3.0.6.patch

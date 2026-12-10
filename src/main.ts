@@ -11,13 +11,13 @@ import {
   Plugin,
   TAbstractFile,
   TFile,
+  TFolder,
   Workspace,
   WorkspaceLeaf,
-  normalizePath,
 } from 'obsidian'
 
 import { around, dedupe } from 'monkey-around'
-import { getIssuedLicenseCode, update } from '@ljcoder/authorization'
+import { getIssuedLicenseCode, update } from './local-dev/authorization-compat'
 import { log } from '@ljcoder/smart-sheet/src/utils/log'
 import { emitEvent } from '@ljcoder/smart-sheet'
 import {
@@ -38,6 +38,8 @@ import {
 import type { PaneTarget } from './common/modifierkey-helper'
 import { t } from './lang/helpers'
 import { ExcelProSettingTab } from './settingTab'
+import { getActiveUniverApi } from './features/cross-ref/univer-registry'
+import { applyXrefInActiveSheet, hasActiveWorkbook, openLinkDeclarationsModal, openUnreferencedReportModal } from './features/cross-ref/commands'
 import {
   initializeMarkdownPostProcessor,
   markdownPostProcessor,
@@ -291,19 +293,20 @@ export default class ExcelProPlugin extends Plugin {
   }
 
   private registerCommands() {
-    const fileMenuHandlerCreateNew = (menu: Menu, file: TFile) => {
+    const fileMenuHandlerCreateNew = (menu: Menu, file: TAbstractFile) => {
       menu.addItem((item: MenuItem) => {
         item
           .setTitle(t('CREATE_EXCEL'))
           .setIcon('sheet')
           .onClick(() => {
-            let filepath = file.path
-            if (file instanceof TFile) {
-              filepath = normalizePath(
-                file.path.substr(0, file.path.lastIndexOf(file.name)),
-              )
-            }
-            void this.createAndOpenExcel(getExcelFilename(this.settings), filepath)
+            // 右键已经指明了位置：文件夹就是它本身，文件则是它所在的目录
+            const folderpath = file instanceof TFolder
+              ? file.path
+              : (file.parent?.path ?? '/')
+            void this.createAndOpenExcelInFolder(
+              getExcelFilename(this.settings),
+              folderpath,
+            )
           })
       })
     }
@@ -323,6 +326,57 @@ export default class ExcelProPlugin extends Plugin {
           folderPath,
           this.getBlackData(),
         )
+      },
+    })
+
+    // 跨表引用：把选中单元格里的 ID 链接到声明它的单元格
+    this.addCommand({
+      id: 'cross-ref-link-declarations',
+      icon: 'link',
+      name: t('CROSS_REF_LINK_COMMAND'),
+      checkCallback: (checking) => {
+        const api = getActiveUniverApi()
+        if (!hasActiveWorkbook(api)) {
+          return false
+        }
+        if (!checking) {
+          openLinkDeclarationsModal(this.app, api)
+        }
+        return true
+      },
+    })
+
+    // 跨表引用：应用表内所有 =XREF(Sheet!Column) 标记
+    this.addCommand({
+      id: 'cross-ref-apply-xref',
+      icon: 'table',
+      name: t('CROSS_REF_APPLY_COMMAND'),
+      checkCallback: (checking) => {
+        const api = getActiveUniverApi()
+        if (!hasActiveWorkbook(api)) {
+          return false
+        }
+        if (!checking) {
+          applyXrefInActiveSheet(api)
+        }
+        return true
+      },
+    })
+
+    // 跨表引用：找出声明了却从未被引用的 ID
+    this.addCommand({
+      id: 'cross-ref-unreferenced-ids',
+      icon: 'search',
+      name: t('CROSS_REF_ORPHAN_COMMAND'),
+      checkCallback: (checking) => {
+        const api = getActiveUniverApi()
+        if (!hasActiveWorkbook(api)) {
+          return false
+        }
+        if (!checking) {
+          openUnreferencedReportModal(this.app, api)
+        }
+        return true
       },
     })
   }
@@ -425,15 +479,26 @@ export default class ExcelProPlugin extends Plugin {
       this.settings.folder,
       foldername,
     )
+
+    return this.createExcelInFolder(filename, folderpath, initData)
+  }
+
+  /**
+   * 在指定目录创建文件，忽略「文件位置」设置。
+   * 右键菜单已经指明了目标位置，不应再被全局设置改写。
+   */
+  public async createExcelInFolder(
+    filename: string,
+    folderpath: string,
+    initData?: string,
+  ): Promise<TFile> {
     await checkAndCreateFolder(this.app.vault, folderpath)
 
     const fname = getNewUniqueFilepath(this.app.vault, filename, folderpath)
-    const file = await this.app.vault.create(
+    return this.app.vault.create(
       fname,
       initData ?? this.getBlackData(),
     )
-
-    return file
   }
 
   public async createAndOpenExcel(
@@ -442,6 +507,17 @@ export default class ExcelProPlugin extends Plugin {
     initData?: string,
   ): Promise<string> {
     const file = await this.createExcel(filename, foldername, initData)
+    this.openExcel(file, 'new-pane', true, undefined)
+    return file.path
+  }
+
+  /** 右键菜单入口：总是在被点击的文件夹里创建。 */
+  public async createAndOpenExcelInFolder(
+    filename: string,
+    folderpath: string,
+    initData?: string,
+  ): Promise<string> {
+    const file = await this.createExcelInFolder(filename, folderpath, initData)
     this.openExcel(file, 'new-pane', true, undefined)
     return file.path
   }
