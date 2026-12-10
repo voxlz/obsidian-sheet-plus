@@ -88,6 +88,7 @@ import { UniverLocalImagePlugin } from '@ljcoder/local-image'
 import { enUS, faIR, frFR, getLanguage, jaJP, ruRU, viVN, zhCN, zhTW } from '../../lang/locale'
 import { type FontInfo, buildFontConfigs } from '../../services/fontManager'
 import { LJAuthzService } from './mockUserService'
+import { setLabelInjector } from '../../features/cross-ref/linked-label'
 import { mockUser } from './customMentionDataService'
 
 export function createUniver(
@@ -122,6 +123,9 @@ export function createUniver(
   const injector = univer.__getInjector()
   const userManagerService = injector.get(UserManagerService)
   userManagerService.setCurrentUser(mockUser)
+
+  // 数据校验面板的 "Linked" 标签需要在插件启动后才能安装
+  setLabelInjector(injector)
 
 
   log('[createUniver]', 'mobileRenderMode', mobileRenderMode)

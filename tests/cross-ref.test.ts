@@ -128,7 +128,10 @@ describe('refreshBindings', () => {
     const range = {
       getDataValidation: () => (currentFormula === undefined
         ? null
-        : { getCriteriaValues: () => [undefined, currentFormula, undefined] }),
+        : {
+            rule: { bizInfo: { linkedSource: 'Items.sheet · Items!A' } },
+            getCriteriaValues: () => [undefined, currentFormula, undefined],
+          }),
       setDataValidation,
     }
     const sheet = {

@@ -5,6 +5,7 @@ import type { App } from 'obsidian'
 import { TFile } from 'obsidian'
 import { t } from '../../lang/helpers'
 import { columnLetter, columnValues, findSheetByName, readWorkbook } from './external-source'
+import { linkedSourceOf, markLinkedRule } from './linked-label'
 
 /**
  * A cross-file dropdown binding: the target cells keep a list validation whose
@@ -42,7 +43,7 @@ function sameRange(a: IRange, b: IRange): boolean {
 }
 
 export function buildValidationRule(api: FUniver, values: string[], sourceLabel: string) {
-  return api.newDataValidation()
+  const rule = api.newDataValidation()
     .requireValueInList(values)
     .setAllowInvalid(false)
     .setAllowBlank(true)
@@ -53,6 +54,11 @@ export function buildValidationRule(api: FUniver, values: string[], sourceLabel:
       error: t('CROSS_FILE_VALIDATION_ERROR').replace('{source}', sourceLabel),
     })
     .build()
+
+  // Stays a plain list rule; the marker only affects how the panel names it.
+  markLinkedRule(rule.rule, sourceLabel)
+
+  return rule
 }
 
 export function formatSource(sourcePath: string, sourceSheet: string, sourceColumn: number): string {
@@ -139,10 +145,15 @@ export async function refreshBindings(
     }
 
     const range = sheet.getRange(binding.range)
-    const rule = buildValidationRule(api, values, describeSource(binding))
+    const sourceLabel = describeSource(binding)
+    const rule = buildValidationRule(api, values, sourceLabel)
     const existing = range.getDataValidation()
 
-    if (existing && existing.getCriteriaValues()[1] === rule.rule.formula1) {
+    if (
+      existing
+      && existing.getCriteriaValues()[1] === rule.rule.formula1
+      && linkedSourceOf(existing.rule) === sourceLabel
+    ) {
       summary.unchanged++
       continue
     }

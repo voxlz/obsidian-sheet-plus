@@ -21,6 +21,7 @@ import { deepClone, rangeToNumber } from '../../utils/data'
 import { Tools, applyWorkbookDefaultFont, getTheme } from '../../utils/tools'
 import { t } from '../../lang/helpers'
 import { log } from '../../utils/log'
+import { installLinkedRuleLabel } from '../../features/cross-ref/linked-label'
 import { useUniver } from '../../context/UniverContext'
 import { useSheetStore } from '../../context/SheetStoreProvider'
 import { IMAGES_UPDATE_ACTION, OUTGOING_LINKS_UPDATE_ACTION, SHEET_UPDATE_ACTION } from '../../services/reduce'
@@ -295,7 +296,8 @@ export function SheetTab({ switchTab }: { switchTab: () => void }) {
         if (res.stage === LifecycleStages.Steady) {
           // 自定义字体已通过 UniverUIPlugin 的 customFontFamily 配置注入（1.0.3 官方路径），
           // 此处不再调用 addFonts（其内部 addFont 遇重复值会抛错中断整批）
-          // 表格加载完成后，按保存的跨文件绑定刷新一次下拉选项
+          // 表格加载完成后：先让下拉规则的名称显示为 Linked，再按绑定刷新选项
+          installLinkedRuleLabel()
           const path = editor.file?.path
           if (path) {
             void editor.plugin.refreshBindingsForPath(path)
