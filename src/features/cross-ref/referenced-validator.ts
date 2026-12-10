@@ -65,7 +65,19 @@ const PILL_MIN_CELL_WIDTH = 40
  */
 class ReferenceCountWidget implements IBaseDataValidationWidget {
   zIndex = 1
-  private logged = false
+  private seen = new Map<string, { draw: boolean, miss: boolean }>()
+
+  private state(unitId: string, sheetId: string): { draw: boolean, miss: boolean } {
+    const key = `${unitId}|${sheetId}`
+    let entry = this.seen.get(key)
+
+    if (!entry) {
+      entry = { draw: false, miss: false }
+      this.seen.set(key, entry)
+    }
+
+    return entry
+  }
 
   drawWith(ctx: CanvasRenderingContext2D, info: ICellRenderContext): void {
     const text = cellText(info.data?.v)
@@ -75,9 +87,21 @@ class ReferenceCountWidget implements IBaseDataValidationWidget {
       return
     }
 
+    const state = this.state(info.unitId, info.subUnitId)
+
+    if (!state.draw) {
+      state.draw = true
+      logInfo('reference-count-widget', `first draw sheet=${info.subUnitId} text="${text}"`)
+    }
+
     const count = referenceCountFor(info.unitId, info.subUnitId, text)
 
     if (count === undefined) {
+      if (!state.miss) {
+        state.miss = true
+        logInfo('reference-count-widget', `no count for "${text}" sheet=${info.subUnitId}`)
+      }
+
       return
     }
 
@@ -87,11 +111,6 @@ class ReferenceCountWidget implements IBaseDataValidationWidget {
 
     if (width < PILL_MIN_CELL_WIDTH || height < PILL_HEIGHT + 2) {
       return
-    }
-
-    if (!this.logged) {
-      this.logged = true
-      logInfo('reference-count-widget', `drawing pill for "${text}" (${count})`)
     }
 
     const label = `(${count})`
@@ -160,10 +179,6 @@ export function referencedRuleType(): string {
  * panel can still show it) but not the dropdown widget.
  */
 export function registerReferencedValidator(injector: Injector): void {
-  if (registered) {
-    return
-  }
-
   try {
     const registry = injector.get(DataValidatorRegistryService)
 
@@ -174,14 +189,27 @@ export function registerReferencedValidator(injector: Injector): void {
     const referenced = registry.getValidatorItem(REFERENCED_TYPE)
     const list = registry.getValidatorItem(DataValidationType.LIST)
 
-    if (!referenced || !list) {
+    if (!referenced) {
       return
     }
 
-    referenced.formulaInput = list.formulaInput
-    referenced.canvasRender = new ReferenceCountWidget()
+    // Univer builds one registry per sheet unit, so every registry needs its
+    // own widget instance; without it the rule renders but draws no pill.
+    const attached = !!referenced.canvasRender
+
+    if (!attached) {
+      referenced.canvasRender = new ReferenceCountWidget()
+    }
+
+    if (list) {
+      referenced.formulaInput = list.formulaInput
+    }
+
     registered = true
-    logInfo('referenced-validator', `registered ${REFERENCED_TYPE}`)
+    logInfo(
+      'referenced-validator',
+      `registered ${REFERENCED_TYPE} widget=${attached ? 'already' : 'new'} list=${!!list}`,
+    )
   }
   catch (error) {
     console.error('[cross-ref] could not register the referenced validation type', error)
