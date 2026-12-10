@@ -1,5 +1,5 @@
 import type { IWorkbookData, IRange } from '@univerjs/core'
-import { DataValidationErrorStyle } from '@univerjs/core'
+import { DataValidationErrorStyle, DataValidationType } from '@univerjs/core'
 import type { FUniver } from '@univerjs/core/facade'
 import type { App } from 'obsidian'
 import { TFile } from 'obsidian'
@@ -28,6 +28,8 @@ export interface CrossFileBinding {
   sourceSheet: string
   /** 0-based column index in the source sheet. */
   sourceColumn: number
+  /** Multi-select dropdown instead of single value. */
+  multiple?: boolean
 }
 
 export interface BindingStore {
@@ -42,9 +44,9 @@ function sameRange(a: IRange, b: IRange): boolean {
     && a.endColumn === b.endColumn
 }
 
-export function buildValidationRule(api: FUniver, values: string[], sourceLabel: string) {
+export function buildValidationRule(api: FUniver, values: string[], sourceLabel: string, multiple = false) {
   const rule = api.newDataValidation()
-    .requireValueInList(values)
+    .requireValueInList(values, multiple)
     .setAllowInvalid(false)
     .setAllowBlank(true)
     .setOptions({
@@ -146,11 +148,14 @@ export async function refreshBindings(
 
     const range = sheet.getRange(binding.range)
     const sourceLabel = describeSource(binding)
-    const rule = buildValidationRule(api, values, sourceLabel)
+    const multiple = binding.multiple ?? false
+    const rule = buildValidationRule(api, values, sourceLabel, multiple)
     const existing = range.getDataValidation()
+    const expectedType = multiple ? DataValidationType.LIST_MULTIPLE : DataValidationType.LIST
 
     if (
       existing
+      && existing.getCriteriaType() === expectedType
       && existing.getCriteriaValues()[1] === rule.rule.formula1
       && linkedSourceOf(existing.rule) === sourceLabel
     ) {

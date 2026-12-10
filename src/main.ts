@@ -419,6 +419,23 @@ export default class ExcelProPlugin extends Plugin {
       },
     })
 
+    // 跨表引用：从另一个表格文件里取一列作为多选下拉
+    this.addCommand({
+      id: 'cross-ref-external-multi-list',
+      icon: 'list',
+      name: t('CROSS_FILE_MULTI_COMMAND'),
+      checkCallback: (checking) => {
+        const api = getActiveUniverApi()
+        if (!hasActiveWorkbook(api)) {
+          return false
+        }
+        if (!checking) {
+          openExternalListPicker(this.app, api, this.bindingStore, file => this.isExcelFile(file), true)
+        }
+        return true
+      },
+    })
+
     // 跨表引用：管理已链接的下拉（只读面板）
     this.addCommand({
       id: 'cross-ref-manage-links',

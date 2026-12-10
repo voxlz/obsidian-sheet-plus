@@ -118,6 +118,15 @@ export class LinkedDropdownsModal extends Modal {
     })
     title.createSpan({ text: `${row.sheetName}!${row.rangeLabel}` })
 
+    if (row.binding.multiple) {
+      title.createSpan({
+        text: t('LINKED_PANEL_MULTI'),
+        attr: {
+          style: 'font-size: 10px; letter-spacing: .04em; text-transform: uppercase; padding: 1px 6px; border-radius: 999px; background: var(--background-modifier-border);',
+        },
+      })
+    }
+
     container.createDiv({
       cls: 'setting-item-description',
       text: t('LINKED_PANEL_SOURCE').replace('{source}', describeSource(row.binding)),

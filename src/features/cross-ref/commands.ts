@@ -42,6 +42,7 @@ export function openExternalListPicker(
   api: FUniver,
   store: BindingStore,
   isSheetFile: (file: TFile) => boolean,
+  multiple = false,
 ): void {
   const workbook = api.getActiveWorkbook()
   const sheet = workbook?.getActiveSheet()
@@ -83,7 +84,7 @@ export function openExternalListPicker(
         }
 
         new ColumnPicker(app, options, t('CROSS_FILE_PICK_COLUMN'), (option) => {
-          applyExternalList(app, api, store, targetPath, option)
+          applyExternalList(app, api, store, targetPath, option, multiple)
         }).open()
       }
       catch (error) {
@@ -99,6 +100,7 @@ function applyExternalList(
   store: BindingStore,
   targetPath: string,
   option: ColumnOption,
+  multiple: boolean,
 ): void {
   try {
     const workbook = api.getActiveWorkbook()
@@ -110,7 +112,7 @@ function applyExternalList(
     }
 
     const label = formatSource(option.file.path, option.sheetName, option.column)
-    const rule = buildValidationRule(api, option.values, label)
+    const rule = buildValidationRule(api, option.values, label, multiple)
     const range = activeRange.getRange()
 
     // Replace any previous rule on these cells instead of stacking a new one.
@@ -124,12 +126,13 @@ function applyExternalList(
       sourcePath: option.file.path,
       sourceSheet: option.sheetName,
       sourceColumn: option.column,
+      multiple,
     }
 
     store.setBindings(upsertBinding(store.getBindings(), binding))
 
     new Notice(
-      t('CROSS_FILE_RESULT')
+      t(multiple ? 'CROSS_FILE_MULTI_RESULT' : 'CROSS_FILE_RESULT')
         .replace('{count}', String(option.values.length))
         .replace('{source}', label),
     )

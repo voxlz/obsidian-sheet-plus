@@ -123,13 +123,14 @@ describe('refreshBindings', () => {
     '```',
   ].join('\n')
 
-  function makeHarness(currentFormula?: string) {
+  function makeHarness(currentFormula?: string, criteriaType = 'list') {
     const setDataValidation = vi.fn()
     const range = {
       getDataValidation: () => (currentFormula === undefined
         ? null
         : {
             rule: { bizInfo: { linkedSource: 'Items.sheet · Items!A' } },
+            getCriteriaType: () => criteriaType,
             getCriteriaValues: () => [undefined, currentFormula, undefined],
           }),
       setDataValidation,
@@ -176,6 +177,22 @@ describe('refreshBindings', () => {
     expect(summary).toEqual({ updated: 1, unchanged: 0, skipped: 0 })
     expect(setDataValidation).toHaveBeenCalledTimes(2)
     expect(setDataValidation).toHaveBeenNthCalledWith(1, null)
+  })
+
+  it('re-applies when a single-select rule should be multi-select', async () => {
+    const { api, app, setDataValidation } = makeHarness(JSON.stringify(['Sword', 'Shield']), 'list')
+    const summary = await refreshBindings(app as never, api as never, 'Target.sheet', [{ ...binding, multiple: true }])
+
+    expect(summary).toEqual({ updated: 1, unchanged: 0, skipped: 0 })
+    expect(setDataValidation).toHaveBeenCalledTimes(2)
+  })
+
+  it('leaves an identical multi-select rule untouched', async () => {
+    const { api, app, setDataValidation } = makeHarness(JSON.stringify(['Sword', 'Shield']), 'listMultiple')
+    const summary = await refreshBindings(app as never, api as never, 'Target.sheet', [{ ...binding, multiple: true }])
+
+    expect(summary).toEqual({ updated: 0, unchanged: 1, skipped: 0 })
+    expect(setDataValidation).not.toHaveBeenCalled()
   })
 
   it('leaves an identical rule untouched', async () => {

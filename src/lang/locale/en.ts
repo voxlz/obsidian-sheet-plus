@@ -208,6 +208,8 @@ export default {
   CROSS_FILE_UNREADABLE: 'Could not read a spreadsheet out of {file}.',
   CROSS_FILE_NO_COLUMNS: 'No usable column found in {file}.',
   CROSS_FILE_RESULT: 'Dropdown with {count} values applied from {source}.',
+  CROSS_FILE_MULTI_COMMAND: 'Cross-reference: multi-select dropdown from another file',
+  CROSS_FILE_MULTI_RESULT: 'Multi-select dropdown with {count} values applied from {source}.',
   CROSS_FILE_VALIDATION_ERROR: 'Pick a value declared in {source}.',
   XREF_VALIDATION_TITLE: 'Not a declared value',
   CROSS_REF_ERR_NO_SELECTION: 'Select the cells to fill with a dropdown first.',
@@ -226,4 +228,5 @@ export default {
   LINKED_PANEL_UNLINK: 'Unlink',
   LINKED_PANEL_UNLINKED: 'Link removed; the dropdown was cleared.',
   LINKED_PANEL_UNKNOWN_SHEET: '(missing sheet)',
+  LINKED_PANEL_MULTI: 'multi',
 }
