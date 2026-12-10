@@ -7,6 +7,7 @@ import { buildValidationRule, formatSource, upsertBinding } from './bindings'
 import type { ColumnOption } from './external-source'
 import { listCandidateColumns, readWorkbook } from './external-source'
 import { ColumnPicker, SheetFilePicker } from './pickers'
+import { LinkedDropdownsModal } from './manage-modal'
 import { getPathForUniverApi } from './univer-registry'
 
 /** True when the facade still points at a live workbook. */
@@ -136,4 +137,16 @@ function applyExternalList(
   catch (error) {
     reportError(error)
   }
+}
+
+/** Open our own read-only view of the linked dropdowns in the active file. */
+export function openLinkedDropdownsPanel(app: App, api: FUniver, store: BindingStore): void {
+  const targetPath = getPathForUniverApi(api)
+
+  if (!targetPath) {
+    new Notice(t('CROSS_FILE_NO_TARGET'))
+    return
+  }
+
+  new LinkedDropdownsModal(app, api, store, targetPath).open()
 }

@@ -40,7 +40,7 @@ import { t } from './lang/helpers'
 import { setupErrorLog } from './utils/error-log'
 import { ExcelProSettingTab } from './settingTab'
 import { getActiveUniverApi } from './features/cross-ref/univer-registry'
-import { hasActiveWorkbook, openExternalListPicker } from './features/cross-ref/commands'
+import { hasActiveWorkbook, openExternalListPicker, openLinkedDropdownsPanel } from './features/cross-ref/commands'
 import type { BindingStore } from './features/cross-ref/bindings'
 import { refreshBindings } from './features/cross-ref/bindings'
 import { getUniverApiForPath } from './features/cross-ref/univer-registry'
@@ -416,6 +416,23 @@ export default class ExcelProPlugin extends Plugin {
           folderPath,
           this.getBlackData(),
         )
+      },
+    })
+
+    // 跨表引用：管理已链接的下拉（只读面板）
+    this.addCommand({
+      id: 'cross-ref-manage-links',
+      icon: 'link',
+      name: t('CROSS_FILE_MANAGE_COMMAND'),
+      checkCallback: (checking) => {
+        const api = getActiveUniverApi()
+        if (!hasActiveWorkbook(api)) {
+          return false
+        }
+        if (!checking) {
+          openLinkedDropdownsPanel(this.app, api, this.bindingStore)
+        }
+        return true
       },
     })
 

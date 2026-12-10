@@ -5,7 +5,7 @@ import {
   findSheetByName,
   listCandidateColumns,
 } from '../src/features/cross-ref/external-source'
-import { refreshBindings, upsertBinding } from '../src/features/cross-ref/bindings'
+import { refreshBindings, removeBinding, upsertBinding } from '../src/features/cross-ref/bindings'
 import { TFile } from 'obsidian'
 import type { CrossFileBinding } from '../src/features/cross-ref/bindings'
 
@@ -231,5 +231,24 @@ describe('columnValues with formatted cells', () => {
     } as never
 
     expect(columnValues(sheet, 0)).toEqual(['Plain'])
+  })
+})
+
+describe('removeBinding', () => {
+  const base: CrossFileBinding = {
+    targetPath: 'Target.sheet',
+    sheetId: 's1',
+    range: { startRow: 1, endRow: 3, startColumn: 1, endColumn: 1 },
+    sourcePath: 'Items.sheet',
+    sourceSheet: 'Items',
+    sourceColumn: 0,
+  }
+
+  it('removes only the matching target range', () => {
+    const other = { ...base, range: { startRow: 9, endRow: 9, startColumn: 1, endColumn: 1 } }
+    const result = removeBinding([base, other], base)
+
+    expect(result).toHaveLength(1)
+    expect(result[0].range.startRow).toBe(9)
   })
 })

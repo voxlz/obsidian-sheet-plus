@@ -182,3 +182,20 @@ export function upsertBinding(bindings: CrossFileBinding[], next: CrossFileBindi
 
   return [...remaining, next]
 }
+
+/** Remove the binding for a target range (used when unlinking). */
+export function removeBinding(bindings: CrossFileBinding[], target: CrossFileBinding): CrossFileBinding[] {
+  return bindings.filter(binding =>
+    !(binding.targetPath === target.targetPath
+      && binding.sheetId === target.sheetId
+      && sameRange(binding.range, target.range)),
+  )
+}
+
+/** Drop the validation rule attached to a binding, leaving the cells empty. */
+export function clearBindingValidation(api: FUniver, binding: CrossFileBinding): void {
+  const workbook = api.getActiveWorkbook()
+  const sheet = workbook?.getSheetBySheetId(binding.sheetId)
+
+  sheet?.getRange(binding.range).setDataValidation(null)
+}

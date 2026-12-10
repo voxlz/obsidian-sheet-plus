@@ -211,4 +211,19 @@ export default {
   CROSS_FILE_VALIDATION_ERROR: 'Pick a value declared in {source}.',
   XREF_VALIDATION_TITLE: 'Not a declared value',
   CROSS_REF_ERR_NO_SELECTION: 'Select the cells to fill with a dropdown first.',
+
+  // Linked dropdown panel
+  CROSS_FILE_MANAGE_COMMAND: 'Cross-reference: manage linked dropdowns',
+  LINKED_PANEL_TITLE: 'Linked dropdowns',
+  LINKED_PANEL_DESC: 'Dropdowns whose values come from another sheet file. They refresh automatically when this file loads or the source file is saved.',
+  LINKED_PANEL_EMPTY: 'No linked dropdowns in this file.',
+  LINKED_PANEL_BADGE: 'Linked',
+  LINKED_PANEL_SOURCE: 'Source: {source}',
+  LINKED_PANEL_REVEAL: 'Reveal',
+  LINKED_PANEL_REFRESH: 'Refresh',
+  LINKED_PANEL_REFRESH_ALL: 'Refresh all',
+  LINKED_PANEL_REFRESHED: 'Refreshed {updated} linked dropdown(s).',
+  LINKED_PANEL_UNLINK: 'Unlink',
+  LINKED_PANEL_UNLINKED: 'Link removed; the dropdown was cleared.',
+  LINKED_PANEL_UNKNOWN_SHEET: '(missing sheet)',
 }
