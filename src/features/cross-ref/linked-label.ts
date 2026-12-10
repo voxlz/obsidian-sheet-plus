@@ -26,29 +26,22 @@ export function linkedSourceOf(rule: IDataValidationRule | null | undefined): st
   return ((rule?.bizInfo ?? {}) as MarkedRuleOptions)[LINKED_MARKER]
 }
 
-let injectorRef: Injector | null = null
-let installed = false
-
-/**
- * The sheet view only holds a facade, so the injector is captured where it is
- * created and used once the workbook reports `LifecycleStages.Steady`.
- */
-export function setLabelInjector(injector: Injector): void {
-  injectorRef = injector
-}
+// Each sheet view has its own Univer instance and therefore its own validator
+// registry, so the patch has to be applied once per injector.
+const installed = new WeakSet<Injector>()
 
 /**
  * Teach the built-in list validator to name linked rules "Linked · <source>".
  * Purely a naming change: validation type, editing UI and stored data are
  * untouched, and a failure here only costs the nicer label.
  */
-export function installLinkedRuleLabel(): void {
-  if (installed || !injectorRef) {
+export function installLinkedRuleLabel(injector: Injector): void {
+  if (installed.has(injector)) {
     return
   }
 
   try {
-    const registry = injectorRef.get(DataValidatorRegistryService)
+    const registry = injector.get(DataValidatorRegistryService)
     const list = registry.getValidatorItem(DataValidationType.LIST)
 
     if (!list) {
@@ -67,7 +60,7 @@ export function installLinkedRuleLabel(): void {
       return `${LINKED_LABEL} · ${source}`
     }
 
-    installed = true
+    installed.add(injector)
   }
   catch (error) {
     console.error('[cross-ref] could not label linked rules', error)

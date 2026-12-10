@@ -1,6 +1,6 @@
 import '@ljcoder/sheets-outgoing-link-ui/lib/style.css'
 
-import { IAuthzIoService, LocaleType, LogLevel, Univer, UserManagerService } from '@univerjs/core'
+import { IAuthzIoService, LifecycleStages, LocaleType, LogLevel, Univer, UserManagerService } from '@univerjs/core'
 import { defaultTheme } from '@univerjs/themes'
 
 import { UniverDocsPlugin } from '@univerjs/docs'
@@ -88,7 +88,7 @@ import { UniverLocalImagePlugin } from '@ljcoder/local-image'
 import { enUS, faIR, frFR, getLanguage, jaJP, ruRU, viVN, zhCN, zhTW } from '../../lang/locale'
 import { type FontInfo, buildFontConfigs } from '../../services/fontManager'
 import { LJAuthzService } from './mockUserService'
-import { setLabelInjector } from '../../features/cross-ref/linked-label'
+import { installLinkedRuleLabel } from '../../features/cross-ref/linked-label'
 import { mockUser } from './customMentionDataService'
 
 export function createUniver(
@@ -123,9 +123,6 @@ export function createUniver(
   const injector = univer.__getInjector()
   const userManagerService = injector.get(UserManagerService)
   userManagerService.setCurrentUser(mockUser)
-
-  // 数据校验面板的 "Linked" 标签需要在插件启动后才能安装
-  setLabelInjector(injector)
 
 
   log('[createUniver]', 'mobileRenderMode', mobileRenderMode)
@@ -165,6 +162,14 @@ export function createUniver(
   }
 
   const univerAPI = FUniver.newAPI(univer)
+
+  // 数据校验面板的 "Linked" 标签：每个表格视图有独立的 injector，
+  // 必须在该实例进入 Steady（所有插件已启动）后安装一次
+  univerAPI.addEvent(univerAPI.Event.LifeCycleChanged, (event) => {
+    if (event.stage === LifecycleStages.Steady) {
+      installLinkedRuleLabel(injector)
+    }
+  })
 
   return { univerAPI, univer }
 }
