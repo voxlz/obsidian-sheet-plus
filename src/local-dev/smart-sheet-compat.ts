@@ -20,7 +20,7 @@ const base = upstreamMcpService as unknown as McpServiceRecord
 
 export const mcpService: typeof upstreamMcpService = new Proxy(upstreamMcpService, {
   get(target, property, receiver) {
-    if (property === 'setUniverApi' && typeof (target as McpServiceRecord).setUniverApi !== 'function') {
+    if (property === 'setUniverApi' && typeof (target as unknown as McpServiceRecord).setUniverApi !== 'function') {
       // The npm build has no Univer binding; keep the reference for parity and
       // let the rest of the service keep working.
       return (api: unknown) => {

@@ -124,6 +124,10 @@ export function createUniver(
   const userManagerService = injector.get(UserManagerService)
   userManagerService.setCurrentUser(mockUser)
 
+  // 跨表引用标记函数：此处只保存 injector，真正的注册推迟到插件启动之后
+  // （UniverFormulaEnginePlugin 尚未 start，IFunctionService 此时还不存在）。
+  setXrefInjector(injector)
+
 
   log('[createUniver]', 'mobileRenderMode', mobileRenderMode)
   const mobileRender = mobileRenderMode === 'mobile'
@@ -217,9 +221,6 @@ function registerDesktopPlugin(univer: Univer, option: IUniverUIConfig, containe
   })
   univer.registerPlugin(UniverSheetsFormulaUIPlugin)
 
-  // 跨表引用标记函数：此处只保存 injector，真正的注册推迟到插件启动之后
-  // （UniverFormulaEnginePlugin 尚未 start，IFunctionService 此时还不存在）。
-  setXrefInjector(injector)
 
   // find replace
   univer.registerPlugin(UniverFindReplacePlugin)

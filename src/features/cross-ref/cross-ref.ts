@@ -18,7 +18,7 @@ export function normalizeId(value: string): string {
   return value.trim().toLowerCase()
 }
 
-function toId(value: CellValue | null | undefined): string | null {
+function toId(value: unknown): string | null {
   if (typeof value === 'string') {
     const trimmed = value.trim()
     return trimmed || null
