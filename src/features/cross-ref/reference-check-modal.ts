@@ -1,5 +1,5 @@
-import type { App, TFile } from 'obsidian'
-import { Modal, Notice } from 'obsidian'
+import type { App, EventRef, TFile } from 'obsidian'
+import { Modal, Notice, TFile as TFileClass } from 'obsidian'
 import { t } from '../../lang/helpers'
 import type { ColumnOption } from './external-source'
 import { describeOption, listCandidateColumns, readWorkbook } from './external-source'
@@ -10,8 +10,18 @@ import { findUnreferenced } from './reference-check'
  * One panel, two sources: what is declared, and where it should be referenced.
  * Reports declared values that never appear on the referencing side.
  */
+interface SourceSpec {
+  filePath: string
+  kind: ColumnOption['kind']
+  sheetName: string
+  column: number
+}
+
 export class ReferenceCheckModal extends Modal {
   private readonly isSheetFile: (file: TFile) => boolean
+  private selection: { declared: SourceSpec, referenced: SourceSpec } | null = null
+  private refreshTimer: number | null = null
+  private vaultRef: EventRef | null = null
   private files: TFile[] = []
   private declaredOptions: ColumnOption[] = []
   private referencedOptions: ColumnOption[] = []
@@ -32,7 +42,47 @@ export class ReferenceCheckModal extends Modal {
   }
 
   onClose(): void {
+    if (this.refreshTimer !== null) {
+      window.clearTimeout(this.refreshTimer)
+      this.refreshTimer = null
+    }
+
+    if (this.vaultRef) {
+      this.app.vault.offref(this.vaultRef)
+      this.vaultRef = null
+    }
+
     this.contentEl.empty()
+  }
+
+  /** Re-run whenever one of the two selected files is saved. */
+  private watchVault(): void {
+    if (this.vaultRef) {
+      return
+    }
+
+    this.vaultRef = this.app.vault.on('modify', (file) => {
+      if (!this.selection) {
+        return
+      }
+
+      const paths = [this.selection.declared.filePath, this.selection.referenced.filePath]
+
+      if (!paths.includes(file.path)) {
+        return
+      }
+
+      const selection = this.selection
+
+      if (this.refreshTimer !== null) {
+        window.clearTimeout(this.refreshTimer)
+      }
+
+      this.refreshTimer = window.setTimeout(() => {
+        this.refreshTimer = null
+        void this.evaluate(selection)
+      }, 600)
+    })
   }
 
   private async render(): Promise<void> {
@@ -62,6 +112,7 @@ export class ReferenceCheckModal extends Modal {
       .addEventListener('click', () => this.run())
 
     this.resultEl = contentEl.createDiv({ attr: { style: 'margin-top:12px;' } })
+    this.watchVault()
 
     await Promise.all([
       this.populateFileSelect(this.declaredFileEl),
@@ -144,11 +195,35 @@ export class ReferenceCheckModal extends Modal {
       return
     }
 
-    this.renderResult(
-      findUnreferenced(declared.values, referenced.values),
-      `${declared.file.basename} · ${describeOption(declared, t('CROSS_FILE_SHEET_NAMES'))}`,
-      `${referenced.file.basename} · ${describeOption(referenced, t('CROSS_FILE_SHEET_NAMES'))}`,
-    )
+    this.selection = {
+      declared: toSpec(declared),
+      referenced: toSpec(referenced),
+    }
+
+    void this.evaluate(this.selection)
+  }
+
+  /** Re-read both sides and re-render, so the result tracks saved changes. */
+  private async evaluate(selection: { declared: SourceSpec, referenced: SourceSpec }): Promise<void> {
+    try {
+      const declared = await resolveSpec(this.app, selection.declared)
+      const referenced = await resolveSpec(this.app, selection.referenced)
+
+      if (!declared || !referenced) {
+        this.resultEl.empty()
+        this.resultEl.createEl('p', { text: t('REF_CHECK_SOURCE_GONE') })
+        return
+      }
+
+      this.renderResult(
+        findUnreferenced(declared.values, referenced.values),
+        `${declared.file.basename} · ${describeOption(declared, t('CROSS_FILE_SHEET_NAMES'))}`,
+        `${referenced.file.basename} · ${describeOption(referenced, t('CROSS_FILE_SHEET_NAMES'))}`,
+      )
+    }
+    catch (error) {
+      new Notice(error instanceof Error ? error.message : String(error))
+    }
   }
 
   private renderResult(result: ReferenceCheckResult, declaredLabel: string, referencedLabel: string): void {
@@ -186,4 +261,34 @@ export class ReferenceCheckModal extends Modal {
       })
     }
   }
+}
+
+function toSpec(option: ColumnOption): SourceSpec {
+  return {
+    filePath: option.file.path,
+    kind: option.kind,
+    sheetName: option.sheetName,
+    column: option.column,
+  }
+}
+
+async function resolveSpec(app: App, spec: SourceSpec): Promise<ColumnOption | null> {
+  const file = app.vault.getAbstractFileByPath(spec.filePath)
+
+  if (!(file instanceof TFileClass)) {
+    return null
+  }
+
+  const workbook = await readWorkbook(app, file)
+
+  if (!workbook) {
+    return null
+  }
+
+  const options = listCandidateColumns(file, workbook)
+
+  return options.find(option =>
+    option.kind === spec.kind
+    && (spec.kind === 'sheetNames' || (option.sheetName === spec.sheetName && option.column === spec.column)),
+  ) ?? null
 }
