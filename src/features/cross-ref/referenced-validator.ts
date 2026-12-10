@@ -1,10 +1,11 @@
-import type { IDataValidationRule, Injector } from '@univerjs/core'
+import type { ICellRenderContext, IDataValidationRule, Injector } from '@univerjs/core'
 import { DataValidationType, LocaleService } from '@univerjs/core'
-import type { IFormulaResult, IValidatorCellInfo } from '@univerjs/data-validation'
+import type { IBaseDataValidationWidget, IFormulaResult, IValidatorCellInfo } from '@univerjs/data-validation'
 import { DataValidatorRegistryService } from '@univerjs/data-validation'
 import { deserializeListOptions } from '@univerjs/sheets'
 import { ListValidator } from '@univerjs/sheets-data-validation'
 import { logInfo } from '../../utils/error-log'
+import { referenceCountFor } from './reference-counts'
 
 /**
  * Validation type for "this value must be referenced by a linked dropdown".
@@ -50,6 +51,80 @@ class ReferencedValidator extends ListValidator {
     }
 
     return deserializeListOptions(rule.formula1 ?? '').includes(text)
+  }
+}
+
+const PILL_FONT = '600 10px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
+const PILL_HEIGHT = 14
+const PILL_PADDING = 4
+const PILL_MIN_CELL_WIDTH = 40
+
+/**
+ * Draws the reference count in the corner of a validated cell: a red `(0)` when
+ * nothing uses the value, a green `(n)` otherwise.
+ */
+class ReferenceCountWidget implements IBaseDataValidationWidget {
+  zIndex = 1
+  private logged = false
+
+  drawWith(ctx: CanvasRenderingContext2D, info: ICellRenderContext): void {
+    const text = cellText(info.data?.v)
+      ?? cellText((info.data as { p?: { body?: { dataStream?: string } } } | null)?.p?.body?.dataStream)
+
+    if (text === null) {
+      return
+    }
+
+    const count = referenceCountFor(info.unitId, info.subUnitId, text)
+
+    if (count === undefined) {
+      return
+    }
+
+    const bounds = info.primaryWithCoord
+    const width = bounds.endX - bounds.startX
+    const height = bounds.endY - bounds.startY
+
+    if (width < PILL_MIN_CELL_WIDTH || height < PILL_HEIGHT + 2) {
+      return
+    }
+
+    if (!this.logged) {
+      this.logged = true
+      logInfo('reference-count-widget', `drawing pill for "${text}" (${count})`)
+    }
+
+    const label = `(${count})`
+    ctx.save()
+    ctx.font = PILL_FONT
+    const labelWidth = ctx.measureText(label).width
+    const pillWidth = labelWidth + PILL_PADDING * 2
+    const x = bounds.endX - pillWidth - 3
+    const y = bounds.startY + (height - PILL_HEIGHT) / 2
+
+    ctx.beginPath()
+
+    if (typeof ctx.roundRect === 'function') {
+      ctx.roundRect(x, y, pillWidth, PILL_HEIGHT, PILL_HEIGHT / 2)
+    }
+    else {
+      ctx.rect(x, y, pillWidth, PILL_HEIGHT)
+    }
+
+    ctx.fillStyle = count > 0 ? '#1e8e3e' : '#d93025'
+    ctx.fill()
+    ctx.fillStyle = '#fff'
+    ctx.textBaseline = 'middle'
+    ctx.fillText(label, x + PILL_PADDING, y + PILL_HEIGHT / 2)
+    ctx.restore()
+  }
+
+  calcCellAutoHeight(): number | undefined {
+    return undefined
+  }
+
+  calcCellAutoWidth(): number | undefined {
+    return undefined
   }
 }
 
@@ -104,6 +179,7 @@ export function registerReferencedValidator(injector: Injector): void {
     }
 
     referenced.formulaInput = list.formulaInput
+    referenced.canvasRender = new ReferenceCountWidget()
     registered = true
     logInfo('referenced-validator', `registered ${REFERENCED_TYPE}`)
   }

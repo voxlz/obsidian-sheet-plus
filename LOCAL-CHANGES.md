@@ -97,6 +97,42 @@ Limitations:
 > tables live in separate files. `src/features/cross-ref/xref*.ts`, `cross-ref.ts`,
 > `range-ref.ts`, `modals.ts` no longer exist.
 
+## 3b. Dropdown & validation extras (Ours)
+
+| File | Purpose |
+| --- | --- |
+| `src/features/cross-ref/pickers.ts` | Column picker also offers **Sheet names** as a source kind (`sourceKind: 'sheetNames'`). |
+| `src/features/cross-ref/commands.ts` | `cross-ref-external-multi-list` — multi-select list (comma-free JSON options). `cross-ref-check-selection` — turn the selection into a persisted validation rule. |
+| `src/features/cross-ref/usage-check.ts` | `UsageCheck` model (`mode: 'linked'`), evaluation, file signatures, labels. |
+| `src/features/cross-ref/linked-usage.ts` | `checkSelectionAgainstLinks()` — counts how often each declared value appears in the linked cells. |
+| `src/features/cross-ref/reference-rule.ts` | `applyReferenceRule()` / `paintReferenceMarks()` — the in-cell red background for unreferenced values. |
+| `src/features/cross-ref/referenced-validator.ts` | Custom validation type `crossRefUsed`. Extends `ListValidator` **without** `canvasRender`-as-arrow, so no dropdown arrow; adds the reference-count pill. Rich-text aware `isValidType`. |
+| `src/features/cross-ref/reference-counts.ts` | Per-sheet value → count map read by the cell widget. |
+| `src/features/cross-ref/linked-label.ts` | Patches `ListValidator.generateRuleName` per injector so linked rules read `Linked · <source>`. |
+| `src/features/cross-ref/manage-modal.ts` | *Manage* panel: reveal / refresh / unlink bindings, stop validation rules. |
+| `src/features/cross-ref/live-values.ts` | Reads a live range, rich-text aware. |
+
+Behaviour:
+
+- **Validation rule, not a report.** Selecting cells and running
+  *Cross-reference: validate selected cells* stores a rule in `data.json`. The plugin
+  polls every 5 s (and repaints after edits), so the marking is continuous.
+- **In-cell only.** Unreferenced values keep a red background; every declared cell
+  also gets a small pill in its corner: green `(n)` with the number of references,
+  red `(0)` when nothing uses it.
+- The rule is only rebuilt when the allow-list actually changes; the marks and pills
+  follow the data on every pass.
+
+Univer gotchas encoded here:
+
+- `showDropDown` is never read by the validation UI — the arrow is suppressed with
+  `renderMode: DataValidationRenderMode.TEXT`.
+- The invalid marker comes from `DataValidationCacheService`, fed by
+  `validator.isValidType`. Replacing a rule resets that cache asynchronously, which is
+  why the colouring is painted directly instead.
+- Formatted cells have **no `v`**; their text lives in `p.body.dataStream`. Every
+  value read must fall back to the stream.
+
 ## 4. Context-menu creation honours the clicked folder (Fix)
 
 `src/main.ts` — the right-click menu item now creates the file **inside the folder that

@@ -9,6 +9,7 @@ import { listCandidateColumns, readWorkbook } from './external-source'
 import { ColumnPicker, SheetFilePicker } from './pickers'
 import { LinkedDropdownsModal } from './manage-modal'
 import { checkSelectionAgainstLinks } from './linked-usage'
+import { setReferenceCounts } from './reference-counts'
 import { applyReferenceRule, paintReferenceMarks } from './reference-rule'
 import { liveRangeValues } from './live-values'
 import type { SourceSpec, UsageCheckStore } from './usage-check'
@@ -221,6 +222,17 @@ export async function checkSelectionUsage(
 
     // Turn the result into a validation rule: cells whose value is not used by
     // any linked dropdown are flagged in place.
+    const counts: Record<string, number> = { ...report.referencedCounts }
+
+    for (const value of liveRangeValues(sheet, range)) {
+      const key = value.trim().toLowerCase()
+
+      if (counts[key] === undefined) {
+        counts[key] = 0
+      }
+    }
+
+    setReferenceCounts(sheet.getWorkbook().getUnitId(), sheet.getSheetId(), counts)
     applyReferenceRule(api, sheet.getSheetId(), range, report.referencedValues)
     paintReferenceMarks(api, sheet.getSheetId(), range, report.referencedValues)
   }

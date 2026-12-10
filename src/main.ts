@@ -47,6 +47,11 @@ import { getUniverApiForPath } from './features/cross-ref/univer-registry'
 import type { UsageCheck, UsageCheckResult } from './features/cross-ref/usage-check'
 import { evaluateUsageCheck, fileSignature } from './features/cross-ref/usage-check'
 import { applyReferenceRuleByName, paintReferenceMarks } from './features/cross-ref/reference-rule'
+import type { IRange } from '@univerjs/core'
+import type { FUniver } from '@univerjs/sheets/facade'
+import type { FWorksheet } from '@univerjs/sheets/facade'
+import { setReferenceCounts } from './features/cross-ref/reference-counts'
+import { liveRangeValues } from './features/cross-ref/live-values'
 import {
   initializeMarkdownPostProcessor,
   markdownPostProcessor,
@@ -302,7 +307,10 @@ export default class ExcelProPlugin extends Plugin {
   /** Push a linked check's allow-list into the sheet's validation rule. */
   private syncReferenceRule(result: UsageCheckResult): void {
     const { check } = result
-    const report = result.result as { referencedValues?: string[] } | null
+    const report = result.result as {
+      referencedValues?: string[]
+      referencedCounts?: Record<string, number>
+    } | null
 
     if (check.mode !== 'linked' || !check.range || !report?.referencedValues) {
       return
@@ -322,6 +330,7 @@ export default class ExcelProPlugin extends Plugin {
 
     // Marks follow the data, so repaint on every pass; the rule itself is only
     // rebuilt when the allow-list actually moved.
+    this.applyReferenceCounts(api, sheet, check.range, report.referencedCounts)
     paintReferenceMarks(api, sheet.getSheetId(), check.range, report.referencedValues)
 
     const key = JSON.stringify(report.referencedValues)
@@ -331,6 +340,26 @@ export default class ExcelProPlugin extends Plugin {
         this.appliedAllowLists.set(check.id, key)
       }
     }
+  }
+
+  /** Hand the per-value counts to the cell widget, defaulting declared cells to 0. */
+  private applyReferenceCounts(
+    api: FUniver,
+    sheet: FWorksheet,
+    range: IRange,
+    counts: Record<string, number> | undefined,
+  ): void {
+    const merged: Record<string, number> = { ...counts }
+
+    for (const value of liveRangeValues(sheet, range)) {
+      const key = value.trim().toLowerCase()
+
+      if (merged[key] === undefined) {
+        merged[key] = 0
+      }
+    }
+
+    setReferenceCounts(sheet.getWorkbook().getUnitId(), sheet.getSheetId(), merged)
   }
 
   /**

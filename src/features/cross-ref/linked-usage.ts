@@ -13,6 +13,8 @@ export interface LinkedUsageReport extends ReferenceCheckResult {
   noLinks: boolean
   /** Distinct values that are referenced, usable as a validation allow-list. */
   referencedValues: string[]
+  /** How many times each value appears across the linked cells, keyed lowercase. */
+  referencedCounts: Record<string, number>
 }
 
 /**
@@ -36,6 +38,7 @@ export async function checkSelectionAgainstLinks(
   )
 
   const referenced: string[] = []
+  const counts = new Map<string, number>()
   const targets: string[] = []
   const cache = new Map<string, Awaited<ReturnType<typeof readWorkbook>>>()
 
@@ -56,7 +59,14 @@ export async function checkSelectionAgainstLinks(
       continue
     }
 
-    referenced.push(...rangeValues(sheet, binding.range))
+    const cellValues = rangeValues(sheet, binding.range)
+    referenced.push(...cellValues)
+
+    for (const value of cellValues) {
+      const key = value.trim().toLowerCase()
+      counts.set(key, (counts.get(key) ?? 0) + 1)
+    }
+
     targets.push(describeSource(binding))
   }
 
@@ -67,5 +77,6 @@ export async function checkSelectionAgainstLinks(
     targets: [...new Set(targets)],
     noLinks: matching.length === 0,
     referencedValues: [...new Set(referenced.map(value => value.trim()).filter(Boolean))],
+    referencedCounts: Object.fromEntries(counts),
   }
 }
