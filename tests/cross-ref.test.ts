@@ -9,6 +9,7 @@ import {
 import { refreshBindings, removeBinding, upsertBinding } from '../src/features/cross-ref/bindings'
 import { findUnreferenced } from '../src/features/cross-ref/reference-check'
 import { sameCheck, specLabel } from '../src/features/cross-ref/usage-check'
+import { checkSelectionAgainstLinks } from '../src/features/cross-ref/linked-usage'
 import { TFile } from 'obsidian'
 import type { CrossFileBinding } from '../src/features/cross-ref/bindings'
 
@@ -334,5 +335,62 @@ describe('usage checks', () => {
 
   it('labels a sheet-name source readably', () => {
     expect(specLabel({ ...declared, kind: 'sheetNames' })).toBe('Items.sheet · sheet names')
+  })
+})
+
+describe('checkSelectionAgainstLinks', () => {
+  const targetMarkdown = [
+    '---', '', 'excel-pro-plugin: parsed', '', '---', '',
+    '```sheet',
+    JSON.stringify({
+      id: 'entities',
+      sheetOrder: ['entities'],
+      sheets: {
+        entities: {
+          id: 'entities', name: 'Entities', rowCount: 20, columnCount: 8,
+          cellData: {
+            1: { 1: { v: 'Sword' } },
+            2: { 1: { v: 'Rope' } },
+            3: { 1: { v: '' } },
+          },
+        },
+      },
+    }),
+    '```',
+  ].join('\n')
+
+  const app = {
+    vault: {
+      read: async () => targetMarkdown,
+      getAbstractFileByPath: () => Object.assign(new TFile(), { path: 'Entities.sheet' }),
+    },
+  }
+
+  const binding = {
+    targetPath: 'Entities.sheet',
+    sheetId: 'entities',
+    range: { startRow: 1, endRow: 3, startColumn: 1, endColumn: 1 },
+    sourcePath: 'Items.sheet',
+    sourceSheet: 'Items',
+    sourceColumn: 0,
+  }
+
+  it('counts a value as used when a linked cell holds it', async () => {
+    const report = await checkSelectionAgainstLinks(
+      app as never, 'Items.sheet', 'Items', [0], ['Sword', 'Shield', 'Rope'], [binding] as never,
+    )
+
+    expect(report.noLinks).toBe(false)
+    expect(report.unreferenced).toEqual(['Shield'])
+    expect(report.referenced).toBe(2)
+    expect(report.targets).toHaveLength(1)
+  })
+
+  it('reports when no link reads from the selected column', async () => {
+    const report = await checkSelectionAgainstLinks(
+      app as never, 'Items.sheet', 'Items', [3], ['Anything'], [binding] as never,
+    )
+
+    expect(report.noLinks).toBe(true)
   })
 })

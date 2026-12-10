@@ -40,7 +40,7 @@ import { t } from './lang/helpers'
 import { setupErrorLog } from './utils/error-log'
 import { ExcelProSettingTab } from './settingTab'
 import { getActiveUniverApi } from './features/cross-ref/univer-registry'
-import { hasActiveWorkbook, openExternalListPicker, openLinkedDropdownsPanel, openReferenceCheck } from './features/cross-ref/commands'
+import { checkSelectionUsage, hasActiveWorkbook, openExternalListPicker, openLinkedDropdownsPanel, openReferenceCheck } from './features/cross-ref/commands'
 import type { BindingStore } from './features/cross-ref/bindings'
 import { refreshBindings } from './features/cross-ref/bindings'
 import { getUniverApiForPath } from './features/cross-ref/univer-registry'
@@ -521,6 +521,23 @@ export default class ExcelProPlugin extends Plugin {
         }
         if (!checking) {
           openExternalListPicker(this.app, api, this.bindingStore, file => this.isExcelFile(file), true)
+        }
+        return true
+      },
+    })
+
+    // 跨表引用：检查选中的值是否被已链接的下拉引用过
+    this.addCommand({
+      id: 'cross-ref-check-selection',
+      icon: 'check',
+      name: t('LINKED_USAGE_COMMAND'),
+      checkCallback: (checking) => {
+        const api = getActiveUniverApi()
+        if (!hasActiveWorkbook(api)) {
+          return false
+        }
+        if (!checking) {
+          void checkSelectionUsage(this.app, api, this.bindingStore)
         }
         return true
       },

@@ -9,6 +9,9 @@ import { listCandidateColumns, readWorkbook } from './external-source'
 import { ColumnPicker, SheetFilePicker } from './pickers'
 import { LinkedDropdownsModal } from './manage-modal'
 import { ReferenceCheckModal } from './reference-check-modal'
+import { LinkedUsageModal } from './linked-usage-modal'
+import { checkSelectionAgainstLinks } from './linked-usage'
+import { liveRangeValues } from './live-values'
 import type { UsageCheckStore } from './usage-check'
 import { getPathForUniverApi } from './univer-registry'
 
@@ -166,4 +169,43 @@ export function openReferenceCheck(
   store: UsageCheckStore,
 ): void {
   new ReferenceCheckModal(app, isSheetFile, store).open()
+}
+
+/**
+ * Check the selected cells against every linked dropdown that reads from the
+ * same column: a value passes when at least one linked cell holds it.
+ */
+export async function checkSelectionUsage(app: App, api: FUniver, store: BindingStore): Promise<void> {
+  const workbook = api.getActiveWorkbook()
+  const sheet = workbook?.getActiveSheet()
+  const activeRange = workbook?.getActiveRange()
+  const targetPath = getPathForUniverApi(api)
+
+  if (!workbook || !sheet || !activeRange || !targetPath) {
+    new Notice(t('CROSS_REF_ERR_NO_SELECTION'))
+    return
+  }
+
+  try {
+    const range = activeRange.getRange()
+    const columns: number[] = []
+
+    for (let column = range.startColumn; column <= range.endColumn; column++) {
+      columns.push(column)
+    }
+
+    const report = await checkSelectionAgainstLinks(
+      app,
+      targetPath,
+      sheet.getSheetName(),
+      columns,
+      liveRangeValues(sheet, range),
+      store.getBindings(),
+    )
+
+    new LinkedUsageModal(app, report).open()
+  }
+  catch (error) {
+    reportError(error)
+  }
 }

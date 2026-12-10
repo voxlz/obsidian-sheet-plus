@@ -1,4 +1,4 @@
-import type { ICellData, IWorkbookData, IWorksheetData } from '@univerjs/core'
+import type { ICellData, IRange, IWorkbookData, IWorksheetData } from '@univerjs/core'
 import type { App, TFile } from 'obsidian'
 import { toStoreState } from '../../services/utils'
 
@@ -128,6 +128,27 @@ function cellText(cell: ICellData | undefined): string | null {
  * The first row is assumed to be a header and is excluded from the values,
  * matching how the XREF marker behaves.
  */
+/** Non-empty values inside a rectangle of a stored sheet. */
+export function rangeValues(sheet: Partial<IWorksheetData>, range: IRange): string[] {
+  const cellData = sheet.cellData
+  const out: string[] = []
+
+  if (!cellData) {
+    return out
+  }
+
+  for (let row = range.startRow; row <= range.endRow; row++) {
+    for (let column = range.startColumn; column <= range.endColumn; column++) {
+      const text = cellText(cellData[row]?.[column])
+      if (text) {
+        out.push(text)
+      }
+    }
+  }
+
+  return out
+}
+
 export function describeOption(option: ColumnOption, sheetNamesLabel: string): string {
   if (option.kind === 'sheetNames') {
     return `${sheetNamesLabel} — ${option.values.length}`
