@@ -1,14 +1,14 @@
 import type { FUniver } from '@univerjs/core/facade'
 
 /**
- * Obsidian commands registered in `main.ts` run outside the React tree, so the
- * Univer facade has to be published for them. Every open sheet view registers
- * its own instance; the most recently registered one is treated as active.
+ * Obsidian commands registered in `main.ts` and the vault event handlers run
+ * outside the React tree, so sheet views publish their Univer facade here.
+ * The most recently registered instance is considered active.
  */
-const instances = new Set<FUniver>()
+const instances = new Map<FUniver, string | undefined>()
 
-export function registerUniverApi(api: FUniver): void {
-  instances.add(api)
+export function registerUniverApi(api: FUniver, filePath?: string): void {
+  instances.set(api, filePath)
 }
 
 export function unregisterUniverApi(api: FUniver): void {
@@ -18,9 +18,25 @@ export function unregisterUniverApi(api: FUniver): void {
 export function getActiveUniverApi(): FUniver | null {
   let latest: FUniver | null = null
 
-  for (const api of instances) {
+  for (const api of instances.keys()) {
     latest = api
   }
 
   return latest
+}
+
+/** The open sheet view showing `filePath`, if any. */
+export function getUniverApiForPath(filePath: string): FUniver | null {
+  for (const [api, path] of instances) {
+    if (path === filePath) {
+      return api
+    }
+  }
+
+  return null
+}
+
+/** File path of a given open sheet view. */
+export function getPathForUniverApi(api: FUniver): string | undefined {
+  return instances.get(api)
 }

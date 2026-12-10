@@ -40,7 +40,10 @@ import { t } from './lang/helpers'
 import { setupErrorLog } from './utils/error-log'
 import { ExcelProSettingTab } from './settingTab'
 import { getActiveUniverApi } from './features/cross-ref/univer-registry'
-import { applyXrefInActiveSheet, hasActiveWorkbook, openExternalListPicker, openLinkDeclarationsModal, openUnreferencedReportModal } from './features/cross-ref/commands'
+import { hasActiveWorkbook, openExternalListPicker } from './features/cross-ref/commands'
+import type { BindingStore } from './features/cross-ref/bindings'
+import { refreshBindings } from './features/cross-ref/bindings'
+import { getUniverApiForPath } from './features/cross-ref/univer-registry'
 import {
   initializeMarkdownPostProcessor,
   markdownPostProcessor,
@@ -58,6 +61,18 @@ export default class ExcelProPlugin extends Plugin {
   public availableFonts: FontInfo[] = []
   private settingTab: ExcelProSettingTab
   private _loaded = false
+
+  /** Persisted cross-file dropdown bindings, kept in data.json. */
+  private readonly bindingStore: BindingStore = {
+    getBindings: () => this.settings.crossFileBindings ?? [],
+    setBindings: (bindings) => {
+      this.settings.crossFileBindings = bindings
+      void this.saveSettings()
+    },
+  }
+
+  /** Debounce re-reads so a burst of saves only refreshes once per target. */
+  private readonly refreshTimers = new Map<string, number>()
 
   async onload() {
     setupErrorLog(this.app, this.manifest.dir)
@@ -163,6 +178,8 @@ export default class ExcelProPlugin extends Plugin {
     this.registerEvent(
       this.app.vault.on('rename', async (file, oldPath) => {
         if (file instanceof TAbstractFile) {
+          // 文件改名后同步跨文件下拉绑定里的路径，否则自动刷新会失联
+          this.remapBindings(oldPath, file.path)
           // 更新外链
           await this.updateBacklinks(file, oldPath)
           // 更改当前表格的 name 字段
@@ -174,6 +191,76 @@ export default class ExcelProPlugin extends Plugin {
 
     // 单元格图片大图预览：长图无法完整显示，支持按住拖动平移，滚轮缩放保持 Univer 默认行为
     registerGalleryImageDrag(this)
+
+    // 源文件保存后自动刷新引用了它的下拉列表
+    this.registerEvent(
+      this.app.vault.on('modify', (file) => {
+        this.scheduleBindingRefresh(file.path)
+      }),
+    )
+  }
+
+  /**
+   * Re-read the source files of any binding that points at `sourcePath` and
+   * re-apply the dropdown values in the open target views.
+   */
+  private scheduleBindingRefresh(sourcePath: string): void {
+    const affected = (this.settings.crossFileBindings ?? []).filter(binding => binding.sourcePath === sourcePath)
+    const targets = new Set(affected.map(binding => binding.targetPath))
+
+    for (const targetPath of targets) {
+      const existing = this.refreshTimers.get(targetPath)
+      if (existing) {
+        window.clearTimeout(existing)
+      }
+
+      this.refreshTimers.set(targetPath, window.setTimeout(() => {
+        this.refreshTimers.delete(targetPath)
+        void this.refreshTarget(targetPath)
+      }, 800))
+    }
+  }
+
+  /** Keep persisted bindings pointing at the right files after a rename. */
+  private remapBindings(oldPath: string, newPath: string): void {
+    const bindings = this.settings.crossFileBindings ?? []
+    let changed = false
+
+    for (const binding of bindings) {
+      if (binding.targetPath === oldPath) {
+        binding.targetPath = newPath
+        changed = true
+      }
+
+      if (binding.sourcePath === oldPath) {
+        binding.sourcePath = newPath
+        changed = true
+      }
+    }
+
+    if (changed) {
+      void this.saveSettings()
+    }
+  }
+
+  private async refreshTarget(targetPath: string): Promise<void> {
+    const api = getUniverApiForPath(targetPath)
+
+    if (!api) {
+      return
+    }
+
+    try {
+      await refreshBindings(this.app, api, targetPath, this.settings.crossFileBindings ?? [])
+    }
+    catch (error) {
+      log('[ExcelProPlugin]', 'refreshBindings failed', error)
+    }
+  }
+
+  /** Refresh every binding of the file shown in the given open view. */
+  public async refreshBindingsForPath(targetPath: string): Promise<void> {
+    await this.refreshTarget(targetPath)
   }
 
   private switchToExcelAfterLoad() {
@@ -332,24 +419,7 @@ export default class ExcelProPlugin extends Plugin {
       },
     })
 
-    // 跨表引用：把选中单元格里的 ID 链接到声明它的单元格
-    this.addCommand({
-      id: 'cross-ref-link-declarations',
-      icon: 'link',
-      name: t('CROSS_REF_LINK_COMMAND'),
-      checkCallback: (checking) => {
-        const api = getActiveUniverApi()
-        if (!hasActiveWorkbook(api)) {
-          return false
-        }
-        if (!checking) {
-          openLinkDeclarationsModal(this.app, api)
-        }
-        return true
-      },
-    })
-
-    // 跨表引用：从另一个表格文件里取一列作为下拉选项
+    // 跨表引用：从另一个表格文件里取一列作为下拉选项（自动跟随源文件更新）
     this.addCommand({
       id: 'cross-ref-external-list',
       icon: 'list',
@@ -360,41 +430,7 @@ export default class ExcelProPlugin extends Plugin {
           return false
         }
         if (!checking) {
-          openExternalListPicker(this.app, api)
-        }
-        return true
-      },
-    })
-
-    // 跨表引用：应用表内所有 =XREF(Sheet!Column) 标记
-    this.addCommand({
-      id: 'cross-ref-apply-xref',
-      icon: 'table',
-      name: t('CROSS_REF_APPLY_COMMAND'),
-      checkCallback: (checking) => {
-        const api = getActiveUniverApi()
-        if (!hasActiveWorkbook(api)) {
-          return false
-        }
-        if (!checking) {
-          applyXrefInActiveSheet(api)
-        }
-        return true
-      },
-    })
-
-    // 跨表引用：找出声明了却从未被引用的 ID
-    this.addCommand({
-      id: 'cross-ref-unreferenced-ids',
-      icon: 'search',
-      name: t('CROSS_REF_ORPHAN_COMMAND'),
-      checkCallback: (checking) => {
-        const api = getActiveUniverApi()
-        if (!hasActiveWorkbook(api)) {
-          return false
-        }
-        if (!checking) {
-          openUnreferencedReportModal(this.app, api)
+          openExternalListPicker(this.app, api, this.bindingStore)
         }
         return true
       },

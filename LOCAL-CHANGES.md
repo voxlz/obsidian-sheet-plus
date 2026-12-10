@@ -52,79 +52,50 @@ Import sites repointed (3 files for auth, 1 for smart-sheet):
 **Upstream merge note:** delete `src/local-dev/`, revert these four import lines, and the
 code is identical to upstream again.
 
-## 3. Cross-reference feature (Ours)
+## 3. Cross-file dropdown lists (Ours)
 
-Lets a sheet column reference IDs declared in another sheet.
+Goal: a cell's dropdown list is filled from a column in **another sheet file**, and
+keeps itself up to date without re-running anything.
+
+Univer can only resolve `Sheet!A1:A5` inside the workbook that is loaded, so a sheet
+in a different file can never be a live range reference. The values are therefore
+copied into the validation rule, and a persisted *binding* lets the plugin re-copy
+them automatically.
 
 | File | Purpose |
 | --- | --- |
-| `src/features/cross-ref/univer-registry.ts` | Publishes the active `FUniver` so commands outside the React tree can reach it. |
-| `src/features/cross-ref/range-ref.ts` | Resolves `Sheet!A2:A100` style input against a workbook. |
-| `src/features/cross-ref/cross-ref.ts` | ID collection, case-insensitive matching, orphan detection, and creation of Univer `RANGE` hyperlinks (`#gid=<sheet>&range=A1`). |
-| `src/features/cross-ref/modals.ts` | Prompt dialog and the clickable unreferenced-ID report. |
-| `src/features/cross-ref/commands.ts` | Glue between the Obsidian commands and the feature. |
-| `src/main.ts` | Registers `cross-ref-link-declarations` and `cross-ref-unreferenced-ids`. |
-| `src/context/UniverContext.tsx` | Registers/unregisters the facade instance. |
-| `src/lang/locale/en.ts` | New `CROSS_REF_*` strings. Other locales fall back to `en` via `t()`. |
+| `src/features/cross-ref/external-source.ts` | Reads a sheet file, parses its workbook JSON, enumerates columns and extracts their values. |
+| `src/features/cross-ref/bindings.ts` | `CrossFileBinding` model, rule construction, and `refreshBindings()` which re-applies rules whose source values changed. |
+| `src/features/cross-ref/pickers.ts` | Obsidian fuzzy pickers for the source file and column. |
+| `src/features/cross-ref/commands.ts` | `openExternalListPicker()` — file → column → apply to selection, store binding. |
+| `src/features/cross-ref/univer-registry.ts` | Maps open sheet views to their file path so commands and vault events can find the right `FUniver`. |
+| `src/main.ts` | Command registration, binding store (`data.json`), vault `modify` listener, rename remapping. |
+| `src/views/tabs/SheetTab.tsx` | Refreshes bindings once the workbook reaches `LifecycleStages.Steady`. |
+| `src/views/ContainerView.tsx` | Registers the view's facade together with its file path. |
 
 Behaviour:
 
-- **Cross-sheet dropdown validation needs no code.** Univer 1.5.2 already accepts a
-  sheet-qualified list source, e.g. `=Projects!A2:A100`, in the data-validation panel.
-  (Named ranges — upstream issue #144 — are the broken case.)
-- **Link selected IDs**: select the referencing cells, run the command, type the
-  declaring range. Matches become clickable links that jump to the declaration.
-- **Find unreferenced IDs**: reports declared IDs that never appear in the referencing
-  range, plus duplicate declarations. Clicking a row jumps to it.
-
-### 3a. `=XREF(Items!C)` column marker (Ours)
-
-| File | Purpose |
-| --- | --- |
-| `src/features/cross-ref/xref.ts` | Parses `=XREF(Sheet!Column)` formulas, scans a sheet for them, and applies list validation + links to the column below each marker. |
-| `src/features/cross-ref/xref-function.ts` | Registers the `XREF` marker function so the formula is valid and shows up in the formula autocomplete. |
-| `src/features/cross-ref/commands.ts` | `applyXrefInActiveSheet()` entry point. |
-| `src/views/univer/setup-univer.ts` | Calls `registerXrefFunction(injector)` on the main Univer instance. |
-
-How it works:
-
-1. Type `=XREF(Items!C)` in a cell — conventionally the header of the referencing
-   column. Univer autocompletes both `XREF` and the `Items!C` reference as you type.
-2. Run **Cross-reference: apply XREF column markers in this sheet**.
-3. Every cell below the marker in that column gets:
-   - a **list data validation** sourced from `Items!C`, so invalid IDs are rejected
-     when the cell is committed (`DataValidationErrorStyle.STOP`);
-   - an **internal link** to the declared cell for values that already match.
-
-The declaring column's **first row is treated as a header** and excluded from the
-dropdown. Re-running the command is safe: an identical validation rule is detected
-and not duplicated.
-
-**Known limitation:** Univer has no type-ahead/suggestion API for cell values. The
-picker is Univer's standard dropdown (click the arrow) plus reject-on-commit. True
-"type `sw` → propose `sword`" needs a custom editor overlay, which is not built yet.
-
-### 3b. Cross-file dropdown list (Ours)
-
-Univer resolves `Sheet!A1:A5` only inside the workbook that is loaded, so a sheet in
-another `.sheet` / `.univer.md` file cannot be referenced. This adds a command that
-reads the other file and builds a literal list validation instead.
-
-| File | Purpose |
-| --- | --- |
-| `src/features/cross-ref/external-source.ts` | Reads a sheet file, parses its workbook JSON and enumerates usable columns. |
-| `src/features/cross-ref/pickers.ts` | Obsidian fuzzy pickers for the file and the column. |
-| `src/features/cross-ref/commands.ts` | `openExternalListPicker()` — file → column → apply to the current selection. |
-
-Behaviour:
-
-- **Cross-reference: dropdown list from another file** → pick the file, pick the
-  column (label shows sheet, column letter, header and value count), and the selected
-  cells get a list validation built from that column.
+- **Command:** *Cross-reference: dropdown list from another file*. Pick the file,
+  pick the column (label shows sheet, column letter, header and value count), and the
+  selected cells get a list validation. Invalid entries are rejected on commit.
+- **Automatic updates:** bindings are stored in `data.json`. They are re-applied when
+  the target sheet loads and when a source file is saved (debounced 800 ms). Rules
+  whose values already match are left untouched, so refreshes are cheap.
+- **Renames:** stored paths are remapped when a sheet file is renamed.
 - The first row of the source column is treated as a header and excluded.
-- Because the values are copied into the rule, this is a **snapshot**: re-run the
-  command to pick up changes in the source file. Univer has no cross-workbook
-  range reference to make it live.
+
+Limitations:
+
+- Values are a copy, not a live reference — a source file that is open with unsaved
+  edits is only picked up once it is saved.
+- Bindings live in plugin data, so they are per-vault and do not travel inside the
+  `.sheet` files. The dropdowns keep working if the plugin is disabled; they simply
+  stop refreshing.
+
+> Earlier iterations shipped single-file features (an `XREF` marker function, ID
+> hyperlinks and an unreferenced-ID report). They were removed on request because the
+> tables live in separate files. `src/features/cross-ref/xref*.ts`, `cross-ref.ts`,
+> `range-ref.ts`, `modals.ts` no longer exist.
 
 ## 4. Context-menu creation honours the clicked folder (Fix)
 
@@ -146,11 +117,11 @@ and the command palette still follow the setting.
 
 | File | Purpose |
 | --- | --- |
-| `tests/cross-ref.test.ts` | 16 tests covering ID collection, range resolution, orphan detection, hyperlink payloads, XREF marker parsing and external column extraction. |
+| `tests/cross-ref.test.ts` | 12 tests covering column extraction, candidate listing, binding upserts and the automatic refresh engine. |
 | `tests/stubs/obsidian.ts` | Runtime stub, because the `obsidian` package ships types only. |
 | `vitest.config.ts` | Maps `obsidian` to that stub so unit tests can import modules that use `moment`. |
 
-`pnpm build` and `npx vitest run tests/` both pass (40 tests).
+`pnpm build` and `npx vitest run tests/` both pass (36 tests).
 
 `pnpm lint` is broken **before** any of these changes: `TypeError: Key "rules": Key
 "ts/no-this-alias": Could not find plugin "ts"` from the shared `@antfu/eslint-config`.
@@ -177,7 +148,10 @@ Setup+Compat edits: src/main.ts, src/settingTab.ts,
         src/context/UniverContext.tsx, src/views/ContainerView.tsx
 Ours edit:          src/lang/locale/en.ts
 Ours edit:          src/utils/error-log.ts  (debug.log sink)
-Ours edit:          src/views/univer/setup-univer.ts  (XREF function)
+Ours edit:          src/views/univer/setup-univer.ts
+Ours edit:          src/views/ContainerView.tsx
+Ours edit:          src/views/tabs/SheetTab.tsx
+Ours edit:          src/common/setting.ts
 ```
 
 Everything else is untouched upstream code.

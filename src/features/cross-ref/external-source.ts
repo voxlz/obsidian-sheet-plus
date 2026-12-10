@@ -1,4 +1,4 @@
-import type { ICellData, IWorkbookData } from '@univerjs/core'
+import type { ICellData, IWorkbookData, IWorksheetData } from '@univerjs/core'
 import type { App, TFile } from 'obsidian'
 import { toStoreState } from '../../services/utils'
 
@@ -38,6 +38,47 @@ export async function readWorkbook(app: App, file: TFile): Promise<IWorkbookData
   }
 
   return workbook
+}
+
+export function findSheetByName(workbook: IWorkbookData, name: string): Partial<IWorksheetData> | null {
+  for (const sheetId of workbook.sheetOrder ?? Object.keys(workbook.sheets)) {
+    const sheet = workbook.sheets[sheetId]
+
+    if (sheet && sheet.name === name) {
+      return sheet
+    }
+  }
+
+  return null
+}
+
+/**
+ * Non-empty values of a column, in row order. The first row is skipped by
+ * default because it is conventionally the header.
+ */
+export function columnValues(sheet: Partial<IWorksheetData>, column: number, skipHeaderRow = true): string[] {
+  const cellData = sheet.cellData
+
+  if (!cellData) {
+    return []
+  }
+
+  const rows = Object.keys(cellData).map(Number).sort((a, b) => a - b)
+  const values: string[] = []
+
+  for (const row of rows) {
+    if (skipHeaderRow && row === 0) {
+      continue
+    }
+
+    const text = cellText(cellData[row]?.[column])
+
+    if (text) {
+      values.push(text)
+    }
+  }
+
+  return values
 }
 
 function cellText(cell: ICellData | undefined): string | null {
@@ -80,19 +121,7 @@ export function listCandidateColumns(file: TFile, workbook: IWorkbookData): Colu
     }
 
     for (const column of [...columns].sort((a, b) => a - b)) {
-      const values: string[] = []
-
-      for (const row of rows.sort((a, b) => a - b)) {
-        if (row === 0) {
-          continue
-        }
-
-        const text = cellText(sheet.cellData[row]?.[column])
-
-        if (text) {
-          values.push(text)
-        }
-      }
+      const values = columnValues(sheet, column)
 
       if (values.length === 0) {
         continue

@@ -1,3 +1,5 @@
+import type { CrossFileBinding } from '../features/cross-ref/bindings'
+
 export interface ExcelProSettings {
   showSheetButton: string
   folder: string
@@ -19,6 +21,8 @@ export interface ExcelProSettings {
   fontFolder: string
   rtlDirection: string // 'ltr' 从左到右 | 'rtl' 从右到左
   defaultFontFamily: string
+  /** Cross-file dropdown bindings, refreshed automatically when sources change. */
+  crossFileBindings: CrossFileBinding[]
 }
 
 export const DEFAULT_SETTINGS: ExcelProSettings = {
@@ -42,4 +46,5 @@ export const DEFAULT_SETTINGS: ExcelProSettings = {
   fontFolder: '',
   rtlDirection: 'ltr',
   defaultFontFamily: '',
+  crossFileBindings: [],
 }

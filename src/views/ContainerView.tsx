@@ -10,6 +10,7 @@ import { t } from '../lang/helpers'
 import { log } from '../utils/log'
 import { useEditorContext } from '../context/editorContext'
 import { useUniver } from '../context/UniverContext'
+import { registerUniverApi, unregisterUniverApi } from '../features/cross-ref/univer-registry'
 import { useSheetStore } from '../context/SheetStoreProvider'
 import { TAB_DEFAULT_ACTION, TAB_RENAME_ACTION, VIEW_ADD_ACTION, VIEW_CONFIG_ADD_ACTION, VIEW_REMOVE_ACTION } from '../services/reduce'
 import { SheetTab } from './tabs/SheetTab'
@@ -167,6 +168,16 @@ export const ContainerView = function ContainerView() {
       mcpService.setUniverApi(univerApi)
     }
   }, [univerApi])
+
+  // 命令面板与文件事件位于 React 树之外，按文件路径登记当前 Univer 实例
+  useEffect(() => {
+    if (!univerApi) {
+      return
+    }
+
+    registerUniverApi(univerApi, editor.file?.path)
+    return () => unregisterUniverApi(univerApi)
+  }, [univerApi, editor.file])
 
   const tabMenu: MenuProps['items'] = [
     {

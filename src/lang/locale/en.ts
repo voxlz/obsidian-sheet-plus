@@ -199,43 +199,16 @@ export default {
   IMAGE_PICKER_CONFIRM: 'Confirm',
   IMAGE_PICKER_CANCEL: 'Cancel',
 
-  // Cross reference
-  CROSS_REF_LINK_COMMAND: 'Cross-reference: link selected IDs to their declaring cells',
-  CROSS_REF_ORPHAN_COMMAND: 'Cross-reference: find unreferenced IDs',
-  CROSS_REF_LINK_TITLE: 'Link selected IDs',
-  CROSS_REF_LINK_DESC: 'Each selected cell is matched against the declaring range. Matches become links that jump to the cell declaring the ID.',
-  CROSS_REF_DECLARING_FIELD: 'Declaring range (sheet-qualified)',
-  CROSS_REF_REFERENCING_FIELD: 'Referencing range',
-  CROSS_REF_LINK_SUBMIT: 'Link',
-  CROSS_REF_LINK_RESULT: 'Linked {linked} cell(s), {unmatched} unmatched, {failed} failed.',
-  CROSS_REF_ORPHAN_TITLE: 'Find unreferenced IDs',
-  CROSS_REF_ORPHAN_DESC: 'Reports IDs declared in the first range that never appear in the second range.',
-  CROSS_REF_ORPHAN_SUBMIT: 'Find',
-  CROSS_REF_REPORT_TITLE: 'Unreferenced IDs',
-  CROSS_REF_REPORT_SUMMARY: '{sheet}: {referenced} of {total} distinct IDs referenced, {unreferenced} unreferenced.',
-  CROSS_REF_REPORT_NONE: 'Every declared ID is referenced.',
-  CROSS_REF_REPORT_DUPLICATES: '{count} duplicate declaration(s) found in the declaring range.',
-  CROSS_REF_ERR_EMPTY_RANGE: 'Enter a range such as Projects!A2:A100.',
-  CROSS_REF_ERR_INVALID_RANGE: 'That range could not be parsed.',
-  CROSS_REF_ERR_SHEET_REQUIRED: 'Include the sheet name, for example Projects!A2:A100.',
-  CROSS_REF_ERR_SHEET_NOT_FOUND: 'Sheet not found',
-  CROSS_REF_ERR_NO_WORKBOOK: 'No spreadsheet is active.',
-  CROSS_REF_ERR_NO_SELECTION: 'Select the cells to work on first.',
-
-  // Cross reference — XREF formula marker
-  CROSS_REF_APPLY_COMMAND: 'Cross-reference: apply XREF column markers in this sheet',
-  CROSS_REF_APPLY_NONE: 'No =XREF(Sheet!Column) marker found in this sheet.',
-  CROSS_REF_APPLY_RESULT: 'Applied {directives} XREF marker(s), linked {linked} cell(s), {unmatched} unmatched.',
-  XREF_VALIDATION_TITLE: 'Not a declared ID',
-  XREF_VALIDATION_ERROR: 'Pick a value declared in {reference}.',
-
-  // Cross-file dropdown
+  // Cross-file dropdowns
   CROSS_FILE_COMMAND: 'Cross-reference: dropdown list from another file',
   CROSS_FILE_PICK_FILE: 'Pick the file that declares the values',
   CROSS_FILE_PICK_COLUMN: 'Pick the column to use as the dropdown list',
   CROSS_FILE_NO_FILES: 'No sheet files found in this vault.',
+  CROSS_FILE_NO_TARGET: 'This spreadsheet is not backed by a vault file.',
   CROSS_FILE_UNREADABLE: 'Could not read a spreadsheet out of {file}.',
   CROSS_FILE_NO_COLUMNS: 'No usable column found in {file}.',
   CROSS_FILE_RESULT: 'Dropdown with {count} values applied from {source}.',
   CROSS_FILE_VALIDATION_ERROR: 'Pick a value declared in {source}.',
+  XREF_VALIDATION_TITLE: 'Not a declared value',
+  CROSS_REF_ERR_NO_SELECTION: 'Select the cells to fill with a dropdown first.',
 }
