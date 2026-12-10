@@ -23,11 +23,6 @@ export function columnLetter(index: number): string {
   return letters
 }
 
-/** Sheet files are `.sheet` (big sheets) or `.univer.md`. */
-export function isSheetFile(file: TFile): boolean {
-  return file.extension === 'sheet' || file.name.endsWith('.univer.md')
-}
-
 export async function readWorkbook(app: App, file: TFile): Promise<IWorkbookData | null> {
   const content = await app.vault.read(file)
   const state = toStoreState(content, file.path)

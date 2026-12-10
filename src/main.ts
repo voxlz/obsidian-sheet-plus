@@ -430,7 +430,7 @@ export default class ExcelProPlugin extends Plugin {
           return false
         }
         if (!checking) {
-          openExternalListPicker(this.app, api, this.bindingStore)
+          openExternalListPicker(this.app, api, this.bindingStore, file => this.isExcelFile(file))
         }
         return true
       },

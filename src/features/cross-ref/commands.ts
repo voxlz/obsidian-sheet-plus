@@ -1,11 +1,11 @@
 import type { FUniver } from '@univerjs/core/facade'
-import type { App } from 'obsidian'
+import type { App, TFile } from 'obsidian'
 import { Notice } from 'obsidian'
 import { t } from '../../lang/helpers'
 import type { BindingStore, CrossFileBinding } from './bindings'
 import { buildValidationRule, formatSource, upsertBinding } from './bindings'
 import type { ColumnOption } from './external-source'
-import { isSheetFile, listCandidateColumns, readWorkbook } from './external-source'
+import { listCandidateColumns, readWorkbook } from './external-source'
 import { ColumnPicker, SheetFilePicker } from './pickers'
 import { getPathForUniverApi } from './univer-registry'
 
@@ -36,7 +36,12 @@ function reportError(error: unknown): void {
  * The binding is stored so the values can be re-read automatically when the
  * source file is saved.
  */
-export function openExternalListPicker(app: App, api: FUniver, store: BindingStore): void {
+export function openExternalListPicker(
+  app: App,
+  api: FUniver,
+  store: BindingStore,
+  isSheetFile: (file: TFile) => boolean,
+): void {
   const workbook = api.getActiveWorkbook()
   const sheet = workbook?.getActiveSheet()
 
