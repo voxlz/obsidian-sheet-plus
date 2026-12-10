@@ -1,4 +1,5 @@
 import React from 'react'
+import { logCaughtError } from '../../utils/error-log'
 
 export class AppErrorBoundary extends React.Component<
   { children: React.ReactNode },
@@ -10,8 +11,9 @@ export class AppErrorBoundary extends React.Component<
     return { hasError: true }
   }
 
-  componentDidCatch(error: Error) {
+  componentDidCatch(error: Error, info: React.ErrorInfo) {
     console.error('[ContainerView Error]', error)
+    logCaughtError('ContainerView render', `${error.name}: ${error.message}\n${error.stack ?? ''}\ncomponentStack:${info.componentStack}`)
   }
 
   render() {

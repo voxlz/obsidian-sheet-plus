@@ -37,6 +37,7 @@ import {
 } from './utils/file'
 import type { PaneTarget } from './common/modifierkey-helper'
 import { t } from './lang/helpers'
+import { setupErrorLog } from './utils/error-log'
 import { ExcelProSettingTab } from './settingTab'
 import { getActiveUniverApi } from './features/cross-ref/univer-registry'
 import { applyXrefInActiveSheet, hasActiveWorkbook, openLinkDeclarationsModal, openUnreferencedReportModal } from './features/cross-ref/commands'
@@ -59,6 +60,8 @@ export default class ExcelProPlugin extends Plugin {
   private _loaded = false
 
   async onload() {
+    setupErrorLog(this.app, this.manifest.dir)
+
     // 授权存储须在加载设置前注入：loadSettings 会立即触发授权校验
     setupAuthorizationStorage(this.app)
     // 加载设置
