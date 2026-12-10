@@ -1,6 +1,6 @@
 import type { FUniver } from '@univerjs/core/facade'
 import type { IRange } from '@univerjs/core'
-import { DataValidationErrorStyle } from '@univerjs/core'
+import { DataValidationErrorStyle, DataValidationRenderMode } from '@univerjs/core'
 import { t } from '../../lang/helpers'
 import { markLinkedRule } from './linked-label'
 import { referencedRuleType } from './referenced-validator'
@@ -36,6 +36,8 @@ export function applyReferenceRule(
       errorStyle: DataValidationErrorStyle.STOP,
       errorTitle: t('REF_RULE_TITLE'),
       error: t('REF_RULE_ERROR'),
+      // Plain-text display: keeps the dropdown arrow out of these cells.
+      renderMode: DataValidationRenderMode.TEXT,
     })
     .build()
 
