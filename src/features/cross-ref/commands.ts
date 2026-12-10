@@ -9,7 +9,7 @@ import { listCandidateColumns, readWorkbook } from './external-source'
 import { ColumnPicker, SheetFilePicker } from './pickers'
 import { LinkedDropdownsModal } from './manage-modal'
 import { checkSelectionAgainstLinks } from './linked-usage'
-import { applyReferenceRule } from './reference-rule'
+import { applyReferenceRule, paintReferenceMarks } from './reference-rule'
 import { liveRangeValues } from './live-values'
 import type { SourceSpec, UsageCheckStore } from './usage-check'
 import { sameCheck, toLinkedCheck } from './usage-check'
@@ -222,6 +222,7 @@ export async function checkSelectionUsage(
     // Turn the result into a validation rule: cells whose value is not used by
     // any linked dropdown are flagged in place.
     applyReferenceRule(api, sheet.getSheetId(), range, report.referencedValues)
+    paintReferenceMarks(api, sheet.getSheetId(), range, report.referencedValues)
   }
   catch (error) {
     reportError(error)

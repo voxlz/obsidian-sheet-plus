@@ -46,7 +46,7 @@ import { refreshBindings } from './features/cross-ref/bindings'
 import { getUniverApiForPath } from './features/cross-ref/univer-registry'
 import type { UsageCheck, UsageCheckResult } from './features/cross-ref/usage-check'
 import { evaluateUsageCheck, fileSignature } from './features/cross-ref/usage-check'
-import { applyReferenceRuleByName } from './features/cross-ref/reference-rule'
+import { applyReferenceRuleByName, paintReferenceMarks } from './features/cross-ref/reference-rule'
 import {
   initializeMarkdownPostProcessor,
   markdownPostProcessor,
@@ -249,7 +249,9 @@ export default class ExcelProPlugin extends Plugin {
 
     const activePath = this.app.workspace.getActiveFile()?.path
     const relevant = checks.filter(check =>
-      !activePath || check.declared.filePath === activePath || check.referenced.filePath === activePath,
+      !activePath
+      || check.declared.filePath === activePath
+      || check.referenced?.filePath === activePath,
     )
 
     if (relevant.length === 0) {
@@ -306,20 +308,28 @@ export default class ExcelProPlugin extends Plugin {
       return
     }
 
-    const key = JSON.stringify(report.referencedValues)
-
-    if (this.appliedAllowLists.get(check.id) === key) {
-      return
-    }
-
     const api = getUniverApiForPath(check.declared.filePath)
 
     if (!api) {
       return
     }
 
-    if (applyReferenceRuleByName(api, check.declared.sheetName, check.range, report.referencedValues)) {
-      this.appliedAllowLists.set(check.id, key)
+    const sheet = api.getActiveWorkbook()?.getSheetByName(check.declared.sheetName)
+
+    if (!sheet) {
+      return
+    }
+
+    // Marks follow the data, so repaint on every pass; the rule itself is only
+    // rebuilt when the allow-list actually moved.
+    paintReferenceMarks(api, sheet.getSheetId(), check.range, report.referencedValues)
+
+    const key = JSON.stringify(report.referencedValues)
+
+    if (this.appliedAllowLists.get(check.id) !== key) {
+      if (applyReferenceRuleByName(api, check.declared.sheetName, check.range, report.referencedValues)) {
+        this.appliedAllowLists.set(check.id, key)
+      }
     }
   }
 
