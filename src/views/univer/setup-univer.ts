@@ -89,6 +89,7 @@ import { enUS, faIR, frFR, getLanguage, jaJP, ruRU, viVN, zhCN, zhTW } from '../
 import { type FontInfo, buildFontConfigs } from '../../services/fontManager'
 import { LJAuthzService } from './mockUserService'
 import { installLinkedRuleLabel } from '../../features/cross-ref/linked-label'
+import { registerReferencedValidator } from '../../features/cross-ref/referenced-validator'
 import { mockUser } from './customMentionDataService'
 
 export function createUniver(
@@ -168,6 +169,7 @@ export function createUniver(
   univerAPI.addEvent(univerAPI.Event.LifeCycleChanged, (event) => {
     if (event.stage === LifecycleStages.Steady) {
       installLinkedRuleLabel(injector)
+      registerReferencedValidator(injector)
     }
   })
 

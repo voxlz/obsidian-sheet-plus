@@ -8,7 +8,6 @@ import type { ColumnOption } from './external-source'
 import { listCandidateColumns, readWorkbook } from './external-source'
 import { ColumnPicker, SheetFilePicker } from './pickers'
 import { LinkedDropdownsModal } from './manage-modal'
-import { ReferenceCheckModal } from './reference-check-modal'
 import { checkSelectionAgainstLinks } from './linked-usage'
 import { applyReferenceRule } from './reference-rule'
 import { liveRangeValues } from './live-values'
@@ -152,7 +151,12 @@ function applyExternalList(
 }
 
 /** Open our own read-only view of the linked dropdowns in the active file. */
-export function openLinkedDropdownsPanel(app: App, api: FUniver, store: BindingStore): void {
+export function openLinkedDropdownsPanel(
+  app: App,
+  api: FUniver,
+  store: BindingStore,
+  checkStore: UsageCheckStore,
+): void {
   const targetPath = getPathForUniverApi(api)
 
   if (!targetPath) {
@@ -160,16 +164,7 @@ export function openLinkedDropdownsPanel(app: App, api: FUniver, store: BindingS
     return
   }
 
-  new LinkedDropdownsModal(app, api, store, targetPath).open()
-}
-
-/** Open the cross-file reference checker (declared values vs. referenced values). */
-export function openReferenceCheck(
-  app: App,
-  isSheetFile: (file: TFile) => boolean,
-  store: UsageCheckStore,
-): void {
-  new ReferenceCheckModal(app, isSheetFile, store).open()
+  new LinkedDropdownsModal(app, api, store, checkStore, targetPath).open()
 }
 
 /**

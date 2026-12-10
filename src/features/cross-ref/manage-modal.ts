@@ -6,6 +6,9 @@ import { t } from '../../lang/helpers'
 import type { BindingStore, CrossFileBinding } from './bindings'
 import { clearBindingValidation, describeSource, refreshBindings, removeBinding } from './bindings'
 import { getPathForUniverApi } from './univer-registry'
+import type { UsageCheckStore } from './usage-check'
+import { checkLabel } from './usage-check'
+import { clearReferenceRule } from './reference-rule'
 
 interface Row {
   binding: CrossFileBinding
@@ -22,13 +25,21 @@ interface Row {
 export class LinkedDropdownsModal extends Modal {
   private readonly api: FUniver
   private readonly store: BindingStore
+  private readonly checkStore: UsageCheckStore
   private readonly targetPath: string
   private rows: Row[] = []
 
-  constructor(app: App, api: FUniver, store: BindingStore, targetPath: string) {
+  constructor(
+    app: App,
+    api: FUniver,
+    store: BindingStore,
+    checkStore: UsageCheckStore,
+    targetPath: string,
+  ) {
     super(app)
     this.api = api
     this.store = store
+    this.checkStore = checkStore
     this.targetPath = targetPath
   }
 
@@ -75,15 +86,16 @@ export class LinkedDropdownsModal extends Modal {
 
     if (this.rows.length === 0) {
       contentEl.createEl('p', { text: t('LINKED_PANEL_EMPTY') })
-      return
     }
 
-    const list = contentEl.createDiv({
-      attr: { style: 'max-height: 55vh; overflow-y: auto; border: 1px solid var(--background-modifier-border); border-radius: 4px;' },
-    })
+    if (this.rows.length > 0) {
+      const list = contentEl.createDiv({
+        attr: { style: 'max-height: 45vh; overflow-y: auto; border: 1px solid var(--background-modifier-border); border-radius: 4px;' },
+      })
 
-    for (const row of this.rows) {
-      this.renderRow(list, row)
+      for (const row of this.rows) {
+        this.renderRow(list, row)
+      }
     }
 
     const footer = contentEl.createDiv({
@@ -98,6 +110,35 @@ export class LinkedDropdownsModal extends Modal {
           this.render()
         })
     })
+
+    this.renderValidationRules(contentEl)
+  }
+
+  private renderValidationRules(parent: HTMLElement): void {
+    const checks = this.checkStore.getChecks().filter(check => check.declared.filePath === this.targetPath)
+
+    if (checks.length === 0) {
+      return
+    }
+
+    parent.createEl('h4', { text: t('LINKED_PANEL_RULES_TITLE') })
+
+    for (const check of checks) {
+      const row = parent.createDiv({
+        attr: { style: 'display:flex; justify-content:space-between; align-items:center; gap:8px; padding:4px 0;' },
+      })
+      row.createDiv({ cls: 'setting-item-description', text: checkLabel(check) })
+      row.createEl('button', { text: t('LINKED_PANEL_UNLINK') }).addEventListener('click', () => {
+        const sheet = this.api.getActiveWorkbook()?.getSheetByName(check.declared.sheetName)
+
+        if (sheet && check.range) {
+          clearReferenceRule(this.api, sheet.getSheetId(), check.range)
+        }
+
+        this.checkStore.setChecks(this.checkStore.getChecks().filter(item => item.id !== check.id))
+        this.render()
+      })
+    }
   }
 
   private renderRow(parent: HTMLElement, row: Row): void {

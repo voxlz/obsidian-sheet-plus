@@ -3,6 +3,7 @@ import type { IRange } from '@univerjs/core'
 import { DataValidationErrorStyle } from '@univerjs/core'
 import { t } from '../../lang/helpers'
 import { markLinkedRule } from './linked-label'
+import { referencedRuleType } from './referenced-validator'
 
 /**
  * Attach a validation rule that only accepts values the linked dropdowns
@@ -37,7 +38,8 @@ export function applyReferenceRule(
     })
     .build()
 
-  // Identify it in the validation panel as one of ours.
+  // A distinct type keeps the dropdown arrow away and labels the rule.
+  rule.rule.type = referencedRuleType()
   markLinkedRule(rule.rule, t('REF_RULE_SOURCE'))
 
   const target = sheet.getRange(range)

@@ -40,7 +40,7 @@ import { t } from './lang/helpers'
 import { setupErrorLog } from './utils/error-log'
 import { ExcelProSettingTab } from './settingTab'
 import { getActiveUniverApi } from './features/cross-ref/univer-registry'
-import { checkSelectionUsage, hasActiveWorkbook, openExternalListPicker, openLinkedDropdownsPanel, openReferenceCheck } from './features/cross-ref/commands'
+import { checkSelectionUsage, hasActiveWorkbook, openExternalListPicker, openLinkedDropdownsPanel } from './features/cross-ref/commands'
 import type { BindingStore } from './features/cross-ref/bindings'
 import { refreshBindings } from './features/cross-ref/bindings'
 import { getUniverApiForPath } from './features/cross-ref/univer-registry'
@@ -227,7 +227,11 @@ export default class ExcelProPlugin extends Plugin {
     this.usageStatusEl.setText('')
     this.usageStatusEl.hide()
     this.usageStatusEl.onclick = () => {
-      openReferenceCheck(this.app, file => this.isExcelFile(file), this.usageCheckStore)
+      const api = getActiveUniverApi()
+
+      if (hasActiveWorkbook(api)) {
+        openLinkedDropdownsPanel(this.app, api, this.bindingStore, this.usageCheckStore)
+      }
     }
 
     this.registerInterval(window.setInterval(() => {
@@ -572,16 +576,6 @@ export default class ExcelProPlugin extends Plugin {
       },
     })
 
-    // 跨表引用：检查某些值是否真的在另一个文件里被引用过
-    this.addCommand({
-      id: 'cross-ref-check-usage',
-      icon: 'search',
-      name: t('REF_CHECK_COMMAND'),
-      callback: () => {
-        openReferenceCheck(this.app, file => this.isExcelFile(file), this.usageCheckStore)
-      },
-    })
-
     // 跨表引用：管理已链接的下拉（只读面板）
     this.addCommand({
       id: 'cross-ref-manage-links',
@@ -593,7 +587,7 @@ export default class ExcelProPlugin extends Plugin {
           return false
         }
         if (!checking) {
-          openLinkedDropdownsPanel(this.app, api, this.bindingStore)
+          openLinkedDropdownsPanel(this.app, api, this.bindingStore, this.usageCheckStore)
         }
         return true
       },
