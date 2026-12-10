@@ -46,6 +46,7 @@ import { refreshBindings } from './features/cross-ref/bindings'
 import { getUniverApiForPath } from './features/cross-ref/univer-registry'
 import type { UsageCheck, UsageCheckResult } from './features/cross-ref/usage-check'
 import { evaluateUsageCheck, fileSignature } from './features/cross-ref/usage-check'
+import { applyReferenceRuleByName } from './features/cross-ref/reference-rule'
 import {
   initializeMarkdownPostProcessor,
   markdownPostProcessor,
@@ -87,6 +88,7 @@ export default class ExcelProPlugin extends Plugin {
   private usageStatusEl: HTMLElement | undefined
   private readonly usageSignatures = new Map<string, string>()
   private readonly usageResults = new Map<string, UsageCheckResult>()
+  private readonly appliedAllowLists = new Map<string, string>()
 
   async onload() {
     setupErrorLog(this.app, this.manifest.dir)
@@ -276,6 +278,7 @@ export default class ExcelProPlugin extends Plugin {
       }
       else if (result.result) {
         unused += result.result.unreferenced.length
+        this.syncReferenceRule(result)
       }
     }
 
@@ -288,6 +291,32 @@ export default class ExcelProPlugin extends Plugin {
     statusEl.setText(parts.join(' · '))
     statusEl.toggleClass('mod-warning', unused > 0)
     statusEl.show()
+  }
+
+  /** Push a linked check's allow-list into the sheet's validation rule. */
+  private syncReferenceRule(result: UsageCheckResult): void {
+    const { check } = result
+    const report = result.result as { referencedValues?: string[] } | null
+
+    if (check.mode !== 'linked' || !check.range || !report?.referencedValues) {
+      return
+    }
+
+    const key = JSON.stringify(report.referencedValues)
+
+    if (this.appliedAllowLists.get(check.id) === key) {
+      return
+    }
+
+    const api = getUniverApiForPath(check.declared.filePath)
+
+    if (!api) {
+      return
+    }
+
+    if (applyReferenceRuleByName(api, check.declared.sheetName, check.range, report.referencedValues)) {
+      this.appliedAllowLists.set(check.id, key)
+    }
   }
 
   /**

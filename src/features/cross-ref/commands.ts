@@ -9,8 +9,8 @@ import { listCandidateColumns, readWorkbook } from './external-source'
 import { ColumnPicker, SheetFilePicker } from './pickers'
 import { LinkedDropdownsModal } from './manage-modal'
 import { ReferenceCheckModal } from './reference-check-modal'
-import { LinkedUsageModal } from './linked-usage-modal'
 import { checkSelectionAgainstLinks } from './linked-usage'
+import { applyReferenceRule } from './reference-rule'
 import { liveRangeValues } from './live-values'
 import type { SourceSpec, UsageCheckStore } from './usage-check'
 import { sameCheck, toLinkedCheck } from './usage-check'
@@ -224,7 +224,9 @@ export async function checkSelectionUsage(
       checkStore.setChecks([...existing, candidate])
     }
 
-    new LinkedUsageModal(app, report).open()
+    // Turn the result into a validation rule: cells whose value is not used by
+    // any linked dropdown are flagged in place.
+    applyReferenceRule(api, sheet.getSheetId(), range, report.referencedValues)
   }
   catch (error) {
     reportError(error)

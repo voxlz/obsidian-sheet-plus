@@ -11,6 +11,8 @@ export interface LinkedUsageReport extends ReferenceCheckResult {
   targets: string[]
   /** True when no linked dropdown reads from the selected column. */
   noLinks: boolean
+  /** Distinct values that are referenced, usable as a validation allow-list. */
+  referencedValues: string[]
 }
 
 /**
@@ -64,5 +66,6 @@ export async function checkSelectionAgainstLinks(
     ...base,
     targets: [...new Set(targets)],
     noLinks: matching.length === 0,
+    referencedValues: [...new Set(referenced.map(value => value.trim()).filter(Boolean))],
   }
 }
