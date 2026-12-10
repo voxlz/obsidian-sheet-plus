@@ -81,11 +81,23 @@ function cellText(cell: ICellData | undefined): string | null {
 
   if (typeof value === 'string') {
     const trimmed = value.trim()
-    return trimmed || null
+    if (trimmed) {
+      return trimmed
+    }
   }
 
   if (typeof value === 'number' || typeof value === 'boolean') {
     return String(value)
+  }
+
+  // Formatted cells store their text as rich text and carry no `v` at all.
+  const stream = cell?.p?.body?.dataStream
+
+  if (typeof stream === 'string') {
+    const text = stream.replace(/[\r\n]+$/, '').trim()
+    if (text) {
+      return text
+    }
   }
 
   return null

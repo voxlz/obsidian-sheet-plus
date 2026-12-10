@@ -208,3 +208,28 @@ describe('refreshBindings', () => {
     expect(setDataValidation).not.toHaveBeenCalled()
   })
 })
+
+describe('columnValues with formatted cells', () => {
+  it('reads rich-text cells that have no plain value', () => {
+    const sheet = {
+      cellData: {
+        0: { 0: { v: 'ItemID' } },
+        1: { 0: { p: { body: { dataStream: 'blue_crystal_ferronnière\r\n' } } } },
+        2: { 0: { v: 'Plain' } },
+      },
+    } as never
+
+    expect(columnValues(sheet, 0)).toEqual(['blue_crystal_ferronnière', 'Plain'])
+  })
+
+  it('prefers the plain value when both are present', () => {
+    const sheet = {
+      cellData: {
+        0: { 0: { v: 'Header' } },
+        1: { 0: { v: 'Plain', p: { body: { dataStream: 'Ignored\r\n' } } } },
+      },
+    } as never
+
+    expect(columnValues(sheet, 0)).toEqual(['Plain'])
+  })
+})
