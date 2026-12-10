@@ -21,6 +21,7 @@ import { deepClone, rangeToNumber } from '../../utils/data'
 import { Tools, applyWorkbookDefaultFont, getTheme } from '../../utils/tools'
 import { t } from '../../lang/helpers'
 import { log } from '../../utils/log'
+import { ensureXrefFunction } from '../../features/cross-ref/xref-function'
 import { useUniver } from '../../context/UniverContext'
 import { useSheetStore } from '../../context/SheetStoreProvider'
 import { IMAGES_UPDATE_ACTION, OUTGOING_LINKS_UPDATE_ACTION, SHEET_UPDATE_ACTION } from '../../services/reduce'
@@ -295,6 +296,8 @@ export function SheetTab({ switchTab }: { switchTab: () => void }) {
         if (res.stage === LifecycleStages.Steady) {
           // 自定义字体已通过 UniverUIPlugin 的 customFontFamily 配置注入（1.0.3 官方路径），
           // 此处不再调用 addFonts（其内部 addFont 遇重复值会抛错中断整批）
+          // 此时所有插件已启动，IFunctionService 才可用，注册 XREF 标记函数
+          ensureXrefFunction()
         }
       })
 

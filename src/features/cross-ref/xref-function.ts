@@ -1,5 +1,5 @@
+import type { IAccessor } from '@univerjs/core'
 import type { IFunctionInfo } from '@univerjs/engine-formula'
-import type { Injector } from '@univerjs/core'
 import { BaseFunction, FunctionType, IFunctionService, StringValueObject } from '@univerjs/engine-formula'
 import { XREF_FUNCTION_NAME } from './xref'
 
@@ -32,10 +32,42 @@ const XREF_DESCRIPTION: IFunctionInfo = {
   ],
 }
 
-/** Register the XREF marker function so the directive is a valid formula. */
-export function registerXrefFunction(injector: Injector): void {
-  const functionService = injector.get(IFunctionService)
+let injectorRef: IAccessor | null = null
+let registered = false
 
-  functionService.registerExecutors(new XrefFunction(XREF_FUNCTION_NAME))
-  functionService.registerDescriptions(XREF_DESCRIPTION)
+/**
+ * The injector exists before any plugin starts, but `IFunctionService` is only
+ * provided once `UniverFormulaEnginePlugin` has started, which happens when the
+ * first workbook is created. Keep the injector around and register later.
+ */
+export function setXrefInjector(injector: IAccessor): void {
+  injectorRef = injector
+}
+
+/**
+ * Register the XREF marker function once the formula service exists.
+ * Returns false while plugins are still starting; callers may retry later.
+ */
+export function ensureXrefFunction(): boolean {
+  if (registered || !injectorRef) {
+    return registered
+  }
+
+  try {
+    const functionService = injectorRef.get(IFunctionService)
+
+    if (!functionService) {
+      return false
+    }
+
+    functionService.registerExecutors(new XrefFunction(XREF_FUNCTION_NAME))
+    functionService.registerDescriptions(XREF_DESCRIPTION)
+    registered = true
+  }
+  catch {
+    // Service not provided yet; a later call retries.
+    return false
+  }
+
+  return true
 }

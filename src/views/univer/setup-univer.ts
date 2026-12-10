@@ -88,7 +88,7 @@ import { UniverLocalImagePlugin } from '@ljcoder/local-image'
 import { enUS, faIR, frFR, getLanguage, jaJP, ruRU, viVN, zhCN, zhTW } from '../../lang/locale'
 import { type FontInfo, buildFontConfigs } from '../../services/fontManager'
 import { LJAuthzService } from './mockUserService'
-import { registerXrefFunction } from '../../features/cross-ref/xref-function'
+import { setXrefInjector } from '../../features/cross-ref/xref-function'
 import { mockUser } from './customMentionDataService'
 
 export function createUniver(
@@ -124,8 +124,6 @@ export function createUniver(
   const userManagerService = injector.get(UserManagerService)
   userManagerService.setCurrentUser(mockUser)
 
-  // 跨表引用标记函数：=XREF(Items!C) 需要是合法公式，才能参与公式自动补全
-  registerXrefFunction(injector)
 
   log('[createUniver]', 'mobileRenderMode', mobileRenderMode)
   const mobileRender = mobileRenderMode === 'mobile'
@@ -218,6 +216,10 @@ function registerDesktopPlugin(univer: Univer, option: IUniverUIConfig, containe
     initialFormulaComputing: CalculationMode.FORCED,
   })
   univer.registerPlugin(UniverSheetsFormulaUIPlugin)
+
+  // 跨表引用标记函数：此处只保存 injector，真正的注册推迟到插件启动之后
+  // （UniverFormulaEnginePlugin 尚未 start，IFunctionService 此时还不存在）。
+  setXrefInjector(injector)
 
   // find replace
   univer.registerPlugin(UniverFindReplacePlugin)
