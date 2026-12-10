@@ -255,11 +255,11 @@ export default class ExcelProPlugin extends Plugin {
     let missing = 0
 
     for (const check of relevant) {
-      const signature = fileSignature(this.app, check)
+      const signature = fileSignature(this.app, check, this.settings.crossFileBindings ?? [])
 
       if (this.usageSignatures.get(check.id) !== signature) {
         try {
-          this.usageResults.set(check.id, await evaluateUsageCheck(this.app, check))
+          this.usageResults.set(check.id, await evaluateUsageCheck(this.app, check, this.settings.crossFileBindings ?? []))
           this.usageSignatures.set(check.id, signature)
         }
         catch (error) {
@@ -537,7 +537,7 @@ export default class ExcelProPlugin extends Plugin {
           return false
         }
         if (!checking) {
-          void checkSelectionUsage(this.app, api, this.bindingStore)
+          void checkSelectionUsage(this.app, api, this.bindingStore, this.usageCheckStore)
         }
         return true
       },

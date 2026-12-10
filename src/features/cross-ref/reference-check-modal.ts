@@ -6,7 +6,7 @@ import { describeOption, listCandidateColumns, readWorkbook } from './external-s
 import type { ReferenceCheckResult } from './reference-check'
 import { findUnreferenced } from './reference-check'
 import type { SourceSpec, UsageCheckStore } from './usage-check'
-import { sameCheck, specLabel, toUsageCheck } from './usage-check'
+import { checkLabel, sameCheck, toUsageCheck } from './usage-check'
 
 /**
  * One panel, two sources: what is declared, and where it should be referenced.
@@ -303,7 +303,7 @@ export class ReferenceCheckModal extends Modal {
       })
       row.createDiv({
         cls: 'setting-item-description',
-        text: `${specLabel(check.declared)} → ${specLabel(check.referenced)}`,
+        text: checkLabel(check),
       })
       row.createEl('button', { text: t('REF_CHECK_UNWATCH') }).addEventListener('click', () => {
         this.store.setChecks(this.store.getChecks().filter(item => item.id !== check.id))

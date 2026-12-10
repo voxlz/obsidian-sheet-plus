@@ -8,7 +8,7 @@ import {
 } from '../src/features/cross-ref/external-source'
 import { refreshBindings, removeBinding, upsertBinding } from '../src/features/cross-ref/bindings'
 import { findUnreferenced } from '../src/features/cross-ref/reference-check'
-import { sameCheck, specLabel } from '../src/features/cross-ref/usage-check'
+import { evaluateUsageCheck, sameCheck, specLabel } from '../src/features/cross-ref/usage-check'
 import { checkSelectionAgainstLinks } from '../src/features/cross-ref/linked-usage'
 import { TFile } from 'obsidian'
 import type { CrossFileBinding } from '../src/features/cross-ref/bindings'
@@ -392,5 +392,65 @@ describe('checkSelectionAgainstLinks', () => {
     )
 
     expect(report.noLinks).toBe(true)
+  })
+})
+
+describe('evaluateUsageCheck (linked mode)', () => {
+  const fileFor = (id: string, sheet: string, rows: Array<[number, string]>) => [
+    '---', '', 'excel-pro-plugin: parsed', '', '---', '', '```sheet',
+    JSON.stringify({
+      id,
+      sheetOrder: [id],
+      sheets: {
+        [id]: {
+          id, name: sheet, rowCount: 20, columnCount: 6,
+          cellData: Object.fromEntries(rows.map(([row, value]) => [row, { 0: { v: value } }])),
+        },
+      },
+    }),
+    '```',
+  ].join('\n')
+
+  const files: Record<string, string> = {
+    'Items.sheet': fileFor('items', 'Items', [[0, 'ItemID'], [1, 'Sword'], [2, 'Shield'], [3, 'Rope']]),
+    'Entities.sheet': fileFor('entities', 'Entities', [[1, 'Sword'], [2, 'Rope']]),
+  }
+
+  const app = {
+    vault: {
+      read: async (file: { path: string }) => files[file.path] ?? '',
+      getAbstractFileByPath: (path: string) => (files[path]
+        ? Object.assign(new TFile(), { path })
+        : null),
+    },
+  }
+
+  const binding = {
+    targetPath: 'Entities.sheet',
+    sheetId: 'entities',
+    range: { startRow: 1, endRow: 2, startColumn: 0, endColumn: 0 },
+    sourcePath: 'Items.sheet',
+    sourceSheet: 'Items',
+    sourceColumn: 0,
+  }
+
+  const check = {
+    id: 'c1',
+    mode: 'linked' as const,
+    declared: { filePath: 'Items.sheet', kind: 'column' as const, sheetName: 'Items', column: 0 },
+    range: { startRow: 1, endRow: 3, startColumn: 0, endColumn: 0 },
+  }
+
+  it('checks the stored selection against the linked ranges', async () => {
+    const outcome = await evaluateUsageCheck(app as never, check as never, [binding] as never)
+
+    expect(outcome.missing).toBe(false)
+    expect(outcome.result?.unreferenced).toEqual(['Shield'])
+  })
+
+  it('marks the rule missing when nothing links to it', async () => {
+    const outcome = await evaluateUsageCheck(app as never, check as never, [] as never)
+
+    expect(outcome.missing).toBe(true)
   })
 })

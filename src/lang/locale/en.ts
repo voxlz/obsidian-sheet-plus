@@ -243,7 +243,7 @@ export default {
   REF_CHECK_WATCH: 'Watch this pair',
   REF_CHECK_WATCHED: 'Now checking every 5 seconds while a sheet is open.',
   REF_CHECK_ALREADY_WATCHED: 'This pair is already watched.',
-  REF_CHECK_WATCHED_TITLE: 'Watched pairs',
+  REF_CHECK_WATCHED_TITLE: 'Watched rules',
   REF_CHECK_UNWATCH: 'Stop',
   LINKED_USAGE_COMMAND: 'Cross-reference: check selected values are used by linked dropdowns',
   LINKED_USAGE_TITLE: 'Selection usage',

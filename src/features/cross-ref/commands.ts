@@ -12,7 +12,8 @@ import { ReferenceCheckModal } from './reference-check-modal'
 import { LinkedUsageModal } from './linked-usage-modal'
 import { checkSelectionAgainstLinks } from './linked-usage'
 import { liveRangeValues } from './live-values'
-import type { UsageCheckStore } from './usage-check'
+import type { SourceSpec, UsageCheckStore } from './usage-check'
+import { sameCheck, toLinkedCheck } from './usage-check'
 import { getPathForUniverApi } from './univer-registry'
 
 /** True when the facade still points at a live workbook. */
@@ -175,7 +176,12 @@ export function openReferenceCheck(
  * Check the selected cells against every linked dropdown that reads from the
  * same column: a value passes when at least one linked cell holds it.
  */
-export async function checkSelectionUsage(app: App, api: FUniver, store: BindingStore): Promise<void> {
+export async function checkSelectionUsage(
+  app: App,
+  api: FUniver,
+  bindingStore: BindingStore,
+  checkStore: UsageCheckStore,
+): Promise<void> {
   const workbook = api.getActiveWorkbook()
   const sheet = workbook?.getActiveSheet()
   const activeRange = workbook?.getActiveRange()
@@ -194,14 +200,29 @@ export async function checkSelectionUsage(app: App, api: FUniver, store: Binding
       columns.push(column)
     }
 
+    const bindings = bindingStore.getBindings()
     const report = await checkSelectionAgainstLinks(
       app,
       targetPath,
       sheet.getSheetName(),
       columns,
       liveRangeValues(sheet, range),
-      store.getBindings(),
+      bindings,
     )
+
+    // Persist as a rule so the poller keeps checking it.
+    const spec: SourceSpec = {
+      filePath: targetPath,
+      kind: 'column',
+      sheetName: sheet.getSheetName(),
+      column: range.startColumn,
+    }
+    const candidate = toLinkedCheck(spec, range)
+    const existing = checkStore.getChecks()
+
+    if (!existing.some(check => sameCheck(check, candidate))) {
+      checkStore.setChecks([...existing, candidate])
+    }
 
     new LinkedUsageModal(app, report).open()
   }
