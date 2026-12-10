@@ -228,4 +228,14 @@ export default {
   CROSS_REF_APPLY_RESULT: 'Applied {directives} XREF marker(s), linked {linked} cell(s), {unmatched} unmatched.',
   XREF_VALIDATION_TITLE: 'Not a declared ID',
   XREF_VALIDATION_ERROR: 'Pick a value declared in {reference}.',
+
+  // Cross-file dropdown
+  CROSS_FILE_COMMAND: 'Cross-reference: dropdown list from another file',
+  CROSS_FILE_PICK_FILE: 'Pick the file that declares the values',
+  CROSS_FILE_PICK_COLUMN: 'Pick the column to use as the dropdown list',
+  CROSS_FILE_NO_FILES: 'No sheet files found in this vault.',
+  CROSS_FILE_UNREADABLE: 'Could not read a spreadsheet out of {file}.',
+  CROSS_FILE_NO_COLUMNS: 'No usable column found in {file}.',
+  CROSS_FILE_RESULT: 'Dropdown with {count} values applied from {source}.',
+  CROSS_FILE_VALIDATION_ERROR: 'Pick a value declared in {source}.',
 }

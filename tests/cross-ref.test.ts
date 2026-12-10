@@ -8,6 +8,7 @@ import {
 } from '../src/features/cross-ref/cross-ref'
 import { resolveRangeRef } from '../src/features/cross-ref/range-ref'
 import { parseXrefFormula } from '../src/features/cross-ref/xref'
+import { columnLetter, listCandidateColumns } from '../src/features/cross-ref/external-source'
 
 vi.mock('obsidian', () => ({
   moment: { locale: () => 'en' },
@@ -183,5 +184,47 @@ describe('parseXrefFormula', () => {
 
   it('rejects a multi-column reference', () => {
     expect(parseXrefFormula('=XREF(Items!C:D)')).toBeNull()
+  })
+})
+
+describe('columnLetter', () => {
+  it('maps indexes to spreadsheet letters', () => {
+    expect(columnLetter(0)).toBe('A')
+    expect(columnLetter(25)).toBe('Z')
+    expect(columnLetter(26)).toBe('AA')
+  })
+})
+
+describe('listCandidateColumns', () => {
+  const workbook = {
+    id: 'wb',
+    sheetOrder: ['items', 'empty'],
+    sheets: {
+      items: {
+        id: 'items',
+        name: 'Items',
+        rowCount: 10,
+        columnCount: 5,
+        cellData: {
+          0: { 0: { v: 'ItemID' }, 1: { v: 'Cost' } },
+          1: { 0: { v: 'Sword' }, 1: { v: 10 } },
+          2: { 0: { v: 'Shield' }, 1: { v: 20 } },
+          3: { 0: { v: '  ' } },
+          4: { 0: { v: 'Rope' } },
+        },
+      },
+      empty: { id: 'empty', name: 'Empty', rowCount: 5, columnCount: 5, cellData: {} },
+    },
+  } as never
+
+  const file = { path: 'Items.sheet', basename: 'Items', name: 'Items.sheet', extension: 'sheet' } as never
+
+  it('returns one entry per usable column, excluding the header row', () => {
+    const options = listCandidateColumns(file, workbook)
+
+    expect(options.map(o => o.columnLetter)).toEqual(['A', 'B'])
+    expect(options[0]).toMatchObject({ sheetName: 'Items', column: 0, header: 'ItemID' })
+    expect(options[0].values).toEqual(['Sword', 'Shield', 'Rope'])
+    expect(options[1].values).toEqual(['10', '20'])
   })
 })

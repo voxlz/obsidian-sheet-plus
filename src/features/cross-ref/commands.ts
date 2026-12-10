@@ -5,6 +5,10 @@ import { serializeRangeWithSheet } from '@univerjs/engine-formula'
 import { t } from '../../lang/helpers'
 import { findUnreferencedIds, linkSelectedIdsToDeclarations, revealCell } from './cross-ref'
 import { applyAllXrefDirectives } from './xref'
+import { isSheetFile, listCandidateColumns, readWorkbook } from './external-source'
+import type { ColumnOption } from './external-source'
+import { ColumnPicker, SheetFilePicker } from './pickers'
+import { DataValidationErrorStyle } from '@univerjs/core'
 import { TextPromptModal, UnreferencedReportModal } from './modals'
 
 /** Current selection as a sheet-qualified A1 reference, used to prefill prompts. */
@@ -125,4 +129,90 @@ export function applyXrefInActiveSheet(api: FUniver): void {
       )
     })
     .catch(reportError)
+}
+
+/**
+ * Cross-file dropdown: pick a sheet file, then a column in it, and the current
+ * selection gets a list validation built from that column's values.
+ *
+ * Univer cannot reference a sheet in another workbook, so the list is a
+ * snapshot taken when the command runs; re-run it to refresh.
+ */
+export function openExternalListPicker(app: App, api: FUniver): void {
+  const workbook = api.getActiveWorkbook()
+  const sheet = workbook?.getActiveSheet()
+
+  if (!workbook || !sheet || !api.getActiveWorkbook()?.getActiveRange()) {
+    new Notice(t('CROSS_REF_ERR_NO_SELECTION'))
+    return
+  }
+
+  const files = app.vault.getFiles().filter(isSheetFile).sort((a, b) => a.path.localeCompare(b.path))
+
+  if (files.length === 0) {
+    new Notice(t('CROSS_FILE_NO_FILES'))
+    return
+  }
+
+  new SheetFilePicker(app, files, t('CROSS_FILE_PICK_FILE'), (file) => {
+    void (async () => {
+      try {
+        const sourceWorkbook = await readWorkbook(app, file)
+
+        if (!sourceWorkbook) {
+          new Notice(t('CROSS_FILE_UNREADABLE').replace('{file}', file.path))
+          return
+        }
+
+        const options = listCandidateColumns(file, sourceWorkbook)
+
+        if (options.length === 0) {
+          new Notice(t('CROSS_FILE_NO_COLUMNS').replace('{file}', file.path))
+          return
+        }
+
+        new ColumnPicker(app, options, t('CROSS_FILE_PICK_COLUMN'), (option) => {
+          void applyExternalList(api, option)
+        }).open()
+      }
+      catch (error) {
+        reportError(error)
+      }
+    })()
+  }).open()
+}
+
+async function applyExternalList(api: FUniver, option: ColumnOption): Promise<void> {
+  try {
+    const workbook = api.getActiveWorkbook()
+    const sheet = workbook?.getActiveSheet()
+    const activeRange = workbook?.getActiveRange()
+
+    if (!workbook || !sheet || !activeRange) {
+      throw new Error(t('CROSS_REF_ERR_NO_SELECTION'))
+    }
+
+    const rule = api.newDataValidation()
+      .requireValueInList(option.values)
+      .setAllowInvalid(false)
+      .setAllowBlank(true)
+      .setOptions({
+        showErrorMessage: true,
+        errorStyle: DataValidationErrorStyle.STOP,
+        errorTitle: t('XREF_VALIDATION_TITLE'),
+        error: t('CROSS_FILE_VALIDATION_ERROR').replace('{source}', `${option.file.basename} · ${option.sheetName}!${option.columnLetter}`),
+      })
+      .build()
+
+    activeRange.setDataValidation(rule)
+
+    new Notice(
+      t('CROSS_FILE_RESULT')
+        .replace('{count}', String(option.values.length))
+        .replace('{source}', `${option.file.basename} · ${option.sheetName}!${option.columnLetter}`),
+    )
+  }
+  catch (error) {
+    reportError(error)
+  }
 }

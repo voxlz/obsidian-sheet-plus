@@ -40,7 +40,7 @@ import { t } from './lang/helpers'
 import { setupErrorLog } from './utils/error-log'
 import { ExcelProSettingTab } from './settingTab'
 import { getActiveUniverApi } from './features/cross-ref/univer-registry'
-import { applyXrefInActiveSheet, hasActiveWorkbook, openLinkDeclarationsModal, openUnreferencedReportModal } from './features/cross-ref/commands'
+import { applyXrefInActiveSheet, hasActiveWorkbook, openExternalListPicker, openLinkDeclarationsModal, openUnreferencedReportModal } from './features/cross-ref/commands'
 import {
   initializeMarkdownPostProcessor,
   markdownPostProcessor,
@@ -344,6 +344,23 @@ export default class ExcelProPlugin extends Plugin {
         }
         if (!checking) {
           openLinkDeclarationsModal(this.app, api)
+        }
+        return true
+      },
+    })
+
+    // 跨表引用：从另一个表格文件里取一列作为下拉选项
+    this.addCommand({
+      id: 'cross-ref-external-list',
+      icon: 'list',
+      name: t('CROSS_FILE_COMMAND'),
+      checkCallback: (checking) => {
+        const api = getActiveUniverApi()
+        if (!hasActiveWorkbook(api)) {
+          return false
+        }
+        if (!checking) {
+          openExternalListPicker(this.app, api)
         }
         return true
       },

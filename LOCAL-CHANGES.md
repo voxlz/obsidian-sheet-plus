@@ -104,6 +104,28 @@ and not duplicated.
 picker is Univer's standard dropdown (click the arrow) plus reject-on-commit. True
 "type `sw` → propose `sword`" needs a custom editor overlay, which is not built yet.
 
+### 3b. Cross-file dropdown list (Ours)
+
+Univer resolves `Sheet!A1:A5` only inside the workbook that is loaded, so a sheet in
+another `.sheet` / `.univer.md` file cannot be referenced. This adds a command that
+reads the other file and builds a literal list validation instead.
+
+| File | Purpose |
+| --- | --- |
+| `src/features/cross-ref/external-source.ts` | Reads a sheet file, parses its workbook JSON and enumerates usable columns. |
+| `src/features/cross-ref/pickers.ts` | Obsidian fuzzy pickers for the file and the column. |
+| `src/features/cross-ref/commands.ts` | `openExternalListPicker()` — file → column → apply to the current selection. |
+
+Behaviour:
+
+- **Cross-reference: dropdown list from another file** → pick the file, pick the
+  column (label shows sheet, column letter, header and value count), and the selected
+  cells get a list validation built from that column.
+- The first row of the source column is treated as a header and excluded.
+- Because the values are copied into the rule, this is a **snapshot**: re-run the
+  command to pick up changes in the source file. Univer has no cross-workbook
+  range reference to make it live.
+
 ## 4. Context-menu creation honours the clicked folder (Fix)
 
 `src/main.ts` — the right-click menu item now creates the file **inside the folder that
@@ -124,11 +146,11 @@ and the command palette still follow the setting.
 
 | File | Purpose |
 | --- | --- |
-| `tests/cross-ref.test.ts` | 14 tests covering ID collection, range resolution, orphan detection, hyperlink payloads and XREF marker parsing. |
+| `tests/cross-ref.test.ts` | 16 tests covering ID collection, range resolution, orphan detection, hyperlink payloads, XREF marker parsing and external column extraction. |
 | `tests/stubs/obsidian.ts` | Runtime stub, because the `obsidian` package ships types only. |
 | `vitest.config.ts` | Maps `obsidian` to that stub so unit tests can import modules that use `moment`. |
 
-`pnpm build` and `npx vitest run tests/` both pass (38 tests).
+`pnpm build` and `npx vitest run tests/` both pass (40 tests).
 
 `pnpm lint` is broken **before** any of these changes: `TypeError: Key "rules": Key
 "ts/no-this-alias": Could not find plugin "ts"` from the shared `@antfu/eslint-config`.
@@ -154,6 +176,7 @@ Setup+Compat edits: src/main.ts, src/settingTab.ts,
         src/services/authorizationStorage.ts,
         src/context/UniverContext.tsx, src/views/ContainerView.tsx
 Ours edit:          src/lang/locale/en.ts
+Ours edit:          src/utils/error-log.ts  (debug.log sink)
 Ours edit:          src/views/univer/setup-univer.ts  (XREF function)
 ```
 
