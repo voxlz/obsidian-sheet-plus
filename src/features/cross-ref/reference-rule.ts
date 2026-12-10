@@ -4,6 +4,7 @@ import { DataValidationErrorStyle } from '@univerjs/core'
 import { t } from '../../lang/helpers'
 import { markLinkedRule } from './linked-label'
 import { referencedRuleType } from './referenced-validator'
+import { logInfo } from '../../utils/error-log'
 
 /**
  * Attach a validation rule that only accepts values the linked dropdowns
@@ -43,9 +44,18 @@ export function applyReferenceRule(
   markLinkedRule(rule.rule, t('REF_RULE_SOURCE'))
 
   const target = sheet.getRange(range)
+  const existing = target.getDataValidation()
+
+  logInfo(
+    'reference-rule',
+    `apply type=${String(rule.rule.type)} rows=${range.startRow}-${range.endRow} cols=${range.startColumn}-${range.endColumn} allowed=${allowedValues.length} had=${existing ? String(existing.getCriteriaType()) : 'none'}`,
+  )
 
   target.setDataValidation(null)
   target.setDataValidation(rule)
+
+  const after = target.getDataValidation()
+  logInfo('reference-rule', `after=${after ? String(after.getCriteriaType()) : 'none'} formula=${String(after ? after.getCriteriaValues()[1] : '').slice(0, 60)}`)
 
   return true
 }

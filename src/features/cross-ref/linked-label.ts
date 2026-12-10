@@ -1,6 +1,7 @@
 import type { IDataValidationRule, Injector } from '@univerjs/core'
 import { DataValidationType } from '@univerjs/core'
 import { DataValidatorRegistryService } from '@univerjs/data-validation'
+import { logInfo } from '../../utils/error-log'
 
 /**
  * Rules produced for cross-file dropdowns stay ordinary list rules, so their
@@ -61,6 +62,7 @@ export function installLinkedRuleLabel(injector: Injector): void {
     }
 
     installed.add(injector)
+    logInfo('linked-label', 'list validator patched')
   }
   catch (error) {
     console.error('[cross-ref] could not label linked rules', error)

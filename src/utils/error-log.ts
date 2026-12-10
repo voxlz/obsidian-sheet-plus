@@ -35,3 +35,8 @@ export function setupErrorLog(app: App, pluginDir: string | undefined): void {
 export function logCaughtError(scope: string, error: unknown): void {
   write?.(scope, error)
 }
+
+/** Diagnostic line in debug.log; harmless when the sink is not installed. */
+export function logInfo(scope: string, message: string): void {
+  write?.(scope, message)
+}

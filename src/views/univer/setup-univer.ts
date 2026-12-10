@@ -90,6 +90,7 @@ import { type FontInfo, buildFontConfigs } from '../../services/fontManager'
 import { LJAuthzService } from './mockUserService'
 import { installLinkedRuleLabel } from '../../features/cross-ref/linked-label'
 import { registerReferencedValidator } from '../../features/cross-ref/referenced-validator'
+import { logInfo } from '../../utils/error-log'
 import { mockUser } from './customMentionDataService'
 
 export function createUniver(
@@ -168,6 +169,7 @@ export function createUniver(
   // 必须在该实例进入 Steady（所有插件已启动）后安装一次
   univerAPI.addEvent(univerAPI.Event.LifeCycleChanged, (event) => {
     if (event.stage === LifecycleStages.Steady) {
+      logInfo('setup-univer', 'steady reached, installing cross-ref validators')
       installLinkedRuleLabel(injector)
       registerReferencedValidator(injector)
     }

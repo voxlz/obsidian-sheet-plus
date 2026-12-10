@@ -4,6 +4,7 @@ import type { IFormulaResult, IValidatorCellInfo } from '@univerjs/data-validati
 import { DataValidatorRegistryService } from '@univerjs/data-validation'
 import { deserializeListOptions } from '@univerjs/sheets'
 import { ListValidator } from '@univerjs/sheets-data-validation'
+import { logInfo } from '../../utils/error-log'
 
 /**
  * Validation type for "this value must be referenced by a linked dropdown".
@@ -35,7 +36,14 @@ class ReferencedValidator extends ListValidator {
     _formula: IFormulaResult,
     rule: IDataValidationRule,
   ): Promise<boolean> {
+    // `cellInfo.value` comes from the cell's `v`, which formatted cells do not
+    // have — their text lives in the document stream. Fall back through every
+    // representation before deciding the cell is empty.
+    const raw = cellInfo.worksheet?.getCellRaw(cellInfo.row, cellInfo.column)
     const text = cellText(cellInfo.value)
+      ?? cellText((raw as { p?: { body?: { dataStream?: string } } } | null)?.p?.body?.dataStream)
+      ?? cellText((raw as { v?: unknown } | null)?.v)
+      ?? cellText(cellInfo.interceptValue)
 
     if (text === null) {
       return true
@@ -97,8 +105,10 @@ export function registerReferencedValidator(injector: Injector): void {
 
     referenced.formulaInput = list.formulaInput
     registered = true
+    logInfo('referenced-validator', `registered ${REFERENCED_TYPE}`)
   }
   catch (error) {
     console.error('[cross-ref] could not register the referenced validation type', error)
+    logInfo('referenced-validator', `registration failed: ${String(error)}`)
   }
 }
